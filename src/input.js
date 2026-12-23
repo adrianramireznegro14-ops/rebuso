@@ -4,7 +4,7 @@ export class Mandos {
   constructor() {
     this.k = new Set(); this.toque = new Set(); this.v = { gas: 0, freno: 0, dir: 0, mano: false, nitro: false }; this.atras = false; this.activo = false; this.al = () => {}; this.prev = {}; this.conMando = false;
     addEventListener('keydown', (e) => {
-      if (e.target.matches?.('input[type=text],input[type=number]')) return;
+      if (e.target.matches?.('input[type=text],input[type=number],input[type=email],input[type=password]')) return;
       if (this.activo && /^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.k.add(e.code); this.conMando = false;
       const a = { Escape: 'pausa', KeyP: 'pausa', KeyC: 'camara', KeyR: 'volver' }[e.code]; if (a) this.al(a, e);
     });

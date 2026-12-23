@@ -111,10 +111,16 @@ kbd{font:inherit;font-weight:700;background:#ffffff22;padding:1px 8px;border-rad
 @media(max-height:520px) and (orientation:landscape){
 .tactil .barra{padding:10px 22px}.tactil .barra h2{font-size:26px}.tactil .volver{padding:10px 14px 10px 0}
 .tactil .inicio{padding:16px 24px;gap:8px}.tactil .inicio h1{font-size:60px}
-.tactil .menu{display:grid;grid-template-columns:auto auto;justify-content:start;gap:2px 26px}.tactil .menu button{font-size:24px;padding-top:9px;padding-bottom:9px}.tactil .menu small{display:block;margin-left:0;font-size:14px}
+.tactil .menu{display:grid;grid-template-columns:auto auto;justify-content:start;gap:2px 26px}.tactil .menu button{font-size:24px;padding-top:7px;padding-bottom:7px}.tactil .menu small{display:block;margin-left:0;font-size:14px}
 .tactil .ficha{bottom:16px}.tactil .ficha .g{font-size:26px}
 .tactil .dos{grid-template-columns:minmax(220px,2fr) 3fr;gap:20px}.tactil .res{grid-template-columns:1fr 1fr;gap:24px;margin-top:12px}
 .tactil .pistas{grid-template-columns:repeat(3,1fr)}.tactil .pista svg{height:60px;margin-bottom:6px}.tactil .pista{padding:10px}
 .tactil .centro{padding:16px 24px}.tactil .lado{width:min(400px,54%)}.tactil .panel{padding:16px 18px}
 .tactil .velo .acc{position:sticky;bottom:0;padding:10px 0;margin-top:8px;background:#0b161d}
 }
+
+/* en línea */
+input[type=email],input[type=password]{background:#0a151b;border:1px solid var(--linea);padding:9px 12px;border-radius:3px;user-select:text;-webkit-user-select:text}
+.tactil input{-webkit-user-select:text;font-size:16px}
+.cuenta{max-width:520px}.cuenta input{width:100%;margin-bottom:12px}
+.nombres{position:absolute;inset:0;overflow:hidden}.nombres span{position:absolute;left:0;top:0;padding:1px 8px;background:#0b161dc0;border-radius:3px;font-size:14px;font-weight:700;white-space:nowrap}

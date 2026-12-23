@@ -1,15 +1,18 @@
 {
   "name": "rebufo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Juego de carreras 3D local",
   "scripts": {
     "build": "node tools/build.mjs",
+    "build:web": "node tools/build.mjs --web",
+    "conectar": "node tools/conectar.mjs",
     "test": "node --test tests/*.test.js",
     "dev": "node tools/serve.mjs"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "esbuild": "^0.28.2",
     "three": "^0.188.0"
   }

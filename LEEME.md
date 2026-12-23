@@ -37,3 +37,18 @@ Precios, premios, autos y pistas están en `src/data`. Después de cambiar algo:
     npm install      (solo la primera vez)
     npm test
     npm run build    (genera de nuevo Rebufo.html)
+
+## En línea (Supabase, Netlify y GitHub)
+
+`Rebufo.html` sigue siendo el juego local, sin internet. La versión web (`dist/`) agrega cuentas, partida en la nube, récords y carreras de 2 a 6 personas.
+Las claves van en `.env.local`, que git ignora; `.env.example` explica dónde sacar cada una.
+
+    npm run conectar              revisa los accesos sin cambiar nada
+    npm run conectar base         crea o actualiza las tablas (supabase/migrations)
+    npm run conectar correo       desactiva la confirmación de correo
+    npm run conectar variables    guarda en Netlify las dos variables públicas
+    npm run conectar publicar     construye y publica en Netlify
+    npm run dev                   prueba local con nube simulada: dos pestañas = dos jugadores
+
+Las posiciones viajan directo entre los jugadores (WebRTC) y, si una red no lo permite, por Supabase con menos frecuencia.
+En línea todos los autos rinden igual. Los tiempos los calcula cada equipo: alguien con conocimientos podría falsear un récord.

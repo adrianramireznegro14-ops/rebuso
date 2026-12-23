@@ -1,4 +1,4 @@
-import { Track, clamp } from './track.js';
+import { Track, clamp, wrapAng } from './track.js';
 import { crearAuto, paso, ubicar, chocar } from './physics.js';
 import { Piloto } from './ai.js';
 
@@ -46,7 +46,7 @@ export class Carrera {
     }
     this._rebufo(dt);
     for (const c of this.autos) {
-      if (c.oculto) continue;
+      if (c.oculto) continue; if (c.info.remoto) { this._remoto(c, dt); continue; }
       let inp;
       if (c.info.jugador && c.fin == null && mandos) inp = mandos;
       else {
@@ -69,6 +69,14 @@ export class Carrera {
     this._orden(); if (this.modo === 'eliminacion') this._eliminar();
     if (this.modo === 'contrarreloj' && J.fin == null && J.vuelta > 0) { const k = Math.floor(J.tVuelta * 10); while (this.grabacion.length <= k) this.grabacion.push([+J.x.toFixed(2), +J.z.toFixed(2), +J.h.toFixed(3)]); }
     if (!this.final && (J ? J.fin != null : this.autos.every((c) => c.fin != null))) { this.final = true; this.ev('final', { puesto: J?.puesto }); }
+  }
+
+  /** Auto de otra persona: sigue la última posición recibida (c.red) y la predice hasta 0,7 s. */
+  _remoto(c, dt) {
+    const r = c.red; if (!r) return; r.edad += dt; const vivo = r.edad < 0.7 ? 1 : 0, e = Math.min(r.edad, 0.7), k = 1 - Math.exp(-9 * dt); c.vx = r.vx * vivo; c.vz = r.vz * vivo; c.yaw = r.yaw * vivo; c.x += c.vx * dt; c.z += c.vz * dt; c.h += c.yaw * dt;
+    const ex = r.x + r.vx * e - c.x, ez = r.z + r.vz * e - c.z, salto = ex * ex + ez * ez > 625; c.x += ex * (salto ? 1 : k); c.z += ez * (salto ? 1 : k); c.h = wrapAng(c.h + wrapAng(r.h + r.yaw * e - c.h) * (salto ? 1 : k));
+    const s = Math.sin(c.h), q = Math.cos(c.h); c.vf = c.vx * s + c.vz * q; c.vl = -c.vx * q + c.vz * s; c.steer = r.steer; c.throttle = r.gas; c.freno = r.freno; c.nitroOn = r.nitro && !!vivo; c.fuera = Math.abs(c.pr.lat) > this.track.half + 0.4; c.drift = c.vf > 12 && Math.abs(Math.atan2(c.vl, c.vf)) > 0.13 ? 0.6 : 0;
+    ubicar(c, this.track, salto); c.dist = r.dist + c.vf * e; c.vuelta = r.vuelta; c.tiempos = r.tiempos; c.fin = r.fin;
   }
 
   _ritmo(c) {
