@@ -48,6 +48,7 @@ Las claves van en `.env.local`, que git ignora; `.env.example` explica dónde sa
     npm run conectar correo       desactiva la confirmación de correo
     npm run conectar variables    guarda en Netlify las dos variables públicas
     npm run conectar publicar     construye y publica en Netlify
+    node tools/probar-nube.mjs    carrera real entre dos cuentas temporales (1 minuto)
     npm run dev                   prueba local con nube simulada: dos pestañas = dos jugadores
 
 Las posiciones viajan directo entre los jugadores (WebRTC) y, si una red no lo permite, por Supabase con menos frecuencia.
