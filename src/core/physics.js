@@ -1,0 +1,99 @@
+import { clamp, wrapAng } from './track.js';
+
+export function crearAuto(st) {
+  return {
+    st, x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, yaw: 0, steer: 0, vf: 0, vl: 0, nitro: 0.35, draft: 0,
+    nitroOn: false, drift: 0, fuera: false, golpe: 0, impulso: 0, patina: 0, freno: false, throttle: 0,
+    pr: { i: 0, f: 0, lat: 0, nx: 0, nz: 0, y: 0, slope: 0, h: 0 }, dist: 0, slope: 0,
+  };
+}
+
+/** in: {gas 0..1, freno 0..1, dir -1..1 (derecha +), mano, nitro} */
+export function paso(c, inp, dt, track, env) {
+  const st = c.st;
+  let sx = Math.sin(c.h), cz = Math.cos(c.h);
+  let vf = c.vx * sx + c.vz * cz, vl = -c.vx * cz + c.vz * sx; // vl + = derecha
+  const abs = Math.abs(vf);
+  c.fuera = Math.abs(c.pr.lat) > track.half + 0.4;
+  const suelo = env.grip * (c.fuera ? st.tierra : 1), mano = inp.mano && abs > 6;
+  const agarre = st.grip * suelo;
+
+  // motor, nitro y rebufo
+  c.nitroOn = !!inp.nitro && c.nitro > 0.01 && inp.gas > 0.1 && vf > 3;
+  if (c.nitroOn) c.nitro = Math.max(0, c.nitro - dt / st.nitro);
+  const tope = st.vmax * (1 + 0.075 * c.draft + (c.nitroOn ? 0.13 : 0)) * (c.fuera ? 0.55 + 0.4 * st.tierra : 1);
+  let a = 0;
+  if (inp.gas > 0) {
+    a = st.acc * inp.gas * (1 - Math.pow(Math.max(0, vf) / tope, 2)) * (0.75 + 0.25 * suelo);
+    if (c.nitroOn) a += 6; if (c.impulso > 0) a += 7; if (c.patina > 0) a *= 0.35;
+    a = Math.max(a, -9);
+  }
+  c.impulso = Math.max(0, c.impulso - dt); c.patina = Math.max(0, c.patina - dt);
+  c.freno = false;
+  if (inp.freno > 0) {
+    if (vf > 0.6) { a -= st.brake * inp.freno * Math.sqrt(suelo); c.freno = true; } else a -= vf > -11 ? 7 * inp.freno : 0;
+  }
+  if (inp.gas < 0.05 && inp.freno < 0.05) a -= Math.sign(vf) * Math.min(abs / dt, 1.2 + 0.03 * abs);
+  if (mano) a -= Math.sign(vf) * 4;
+  if (c.fuera) a -= vf * (1 - st.tierra) * 0.35;
+  a -= 9.8 * c.pr.slope * 0.55 * Math.sign(Math.cos(wrapAng(c.h - c.pr.h)));
+  vf += a * dt;
+
+  // dirección
+  const obj = clamp(inp.dir, -1, 1), vel = Math.abs(obj) < Math.abs(c.steer) || obj * c.steer < 0 ? 9 : 5.5;
+  c.steer += clamp(obj - c.steer, -vel * dt, vel * dt);
+  let giro = Math.min(abs / 7.5, (agarre * 1.1) / Math.max(abs, 5)); if (mano) giro *= 1.55;
+  c.yaw += (-c.steer * giro * Math.sign(vf || 1) - c.yaw) * Math.min(1, 11 * dt);
+
+  // agarre lateral
+  const maxd = agarre * (mano ? 0.5 : 1) * dt, d = clamp(-vl * 0.5, -maxd, maxd);
+  const vxf = vf * sx - vl * cz, vzf = vf * cz + vl * sx;
+  c.h = wrapAng(c.h + c.yaw * dt); sx = Math.sin(c.h); cz = Math.cos(c.h);
+  vf = vxf * sx + vzf * cz; vl = -vxf * cz + vzf * sx + d;
+  c.vx = vf * sx - vl * cz; c.vz = vf * cz + vl * sx; c.vf = vf; c.vl = vl; c.throttle = inp.gas;
+
+  // derrape: carga nitro
+  const ang = abs > 12 ? Math.abs(Math.atan2(vl, abs)) : 0;
+  c.drift = ang > 0.13 ? Math.min(1, ang / 0.45) : 0;
+  let carga = 0.012 + 0.075 * c.draft; if (!c.fuera) carga += 0.17 * c.drift;
+  if (!c.nitroOn) c.nitro = Math.min(1, c.nitro + carga * dt);
+
+  c.x += c.vx * dt; c.z += c.vz * dt;
+  ubicar(c, track);
+  // muros
+  const lim = track.lim - 1, sob = Math.abs(c.pr.lat) - lim;
+  if (sob > 0) {
+    const s = Math.sign(c.pr.lat), nx = c.pr.nx * s, nz = c.pr.nz * s;
+    c.x -= nx * sob; c.z -= nz * sob;
+    const vn = c.vx * nx + c.vz * nz;
+    if (vn > 0) {
+      c.vx -= nx * vn * 1.25; c.vz -= nz * vn * 1.25;
+      const roce = 1 - Math.min(0.35, vn * 0.022) - 0.25 * dt; c.vx *= roce; c.vz *= roce;
+      let dir = c.pr.h; if (Math.cos(c.h - dir) < 0) dir += Math.PI;
+      c.h = wrapAng(c.h + wrapAng(dir - c.h) * Math.min(0.5, 0.06 + vn * 0.02));
+      if (vn > 2) c.golpe = Math.max(c.golpe, vn);
+    }
+    ubicar(c, track);
+  }
+}
+
+export function ubicar(c, track, global = false) {
+  const antes = c.pr.i + c.pr.f; track.proyectar(c.x, c.z, c.pr, global);
+  if (!global) { let d = c.pr.i + c.pr.f - antes; if (d > track.n / 2) d -= track.n; if (d < -track.n / 2) d += track.n; c.dist += d * track.ds; }
+  c.y = c.pr.y;
+}
+
+/** Choque entre autos: cada auto son dos círculos. Devuelve la fuerza del impacto (0 si no hay). */
+export function chocar(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 30) return 0;
+  let fuerza = 0; const R = 1.95, off = 1.2;
+  for (const p of [off, -off]) for (const q of [off, -off]) {
+    const ax = a.x + Math.sin(a.h) * p, az = a.z + Math.cos(a.h) * p, bx = b.x + Math.sin(b.h) * q, bz = b.z + Math.cos(b.h) * q;
+    let nx = bx - ax, nz = bz - az; const d = Math.hypot(nx, nz); if (d >= R || d < 1e-6) continue;
+    nx /= d; nz /= d; const pen = (R - d) / 2;
+    a.x -= nx * pen; a.z -= nz * pen; b.x += nx * pen; b.z += nz * pen;
+    const rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+    if (rel > 0) { const j = rel * 0.62; a.vx -= nx * j; a.vz -= nz * j; b.vx += nx * j; b.vz += nz * j; fuerza = Math.max(fuerza, rel); }
+  }
+  return fuerza;
+}

@@ -1,0 +1,5 @@
+// Diagnóstico: segundos por carrera en que algún rival va casi parado, y golpes, ya lanzada la carrera.
+import * as G from '../src/core/game.js'; import { Carrera } from '../src/core/race.js'; import { TRACKS } from '../src/data/tracks.js';
+for (const t of TRACKS) { const f = []; for (const id of ['chispa', 'toro', 'cometa']) { const p = G.nuevaPartida(); p.actual = id; p.autos[id] = { color: '', ups: { motor: 2, llantas: 2, frenos: 2, nitro: 2 } }; let lento = 0, g = 0, fuera = 0;
+  for (let s = 0; s < 5; s++) { const c = new Carrera(G.carreraRapida(p, { pista: t.id }, s)), J = c.jugador; while (!c.final && c.t < 500) { c.eventos.length = 0; c.step(c.t < 0 ? { gas: 0, freno: 0, dir: 0 } : J.ia.decidir(J, c.autos, 1 / 60)); if (c.t > 4) for (const a of c.autos) if (a.fin == null && a.vf < 5) lento += 1 / 60; } g += J.est.golpes; fuera += J.est.fuera; }
+  f.push(`${id}: lento ${(lento / 5).toFixed(1)}s golpes ${g / 5} fuera ${(fuera / 5).toFixed(1)}s`); } console.log(t.id.padEnd(8), f.join(' | ')); }
