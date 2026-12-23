@@ -14,6 +14,10 @@ Juego de carreras 3D local. **Para jugar: doble clic en `Rebufo.html`** (Edge o 
 | Volver a la pista | R | |
 | Pausa | Esc | Start |
 
+En celular o tableta se juega en horizontal, con botones en pantalla: flechas a la izquierda; gas, freno, nitro y derrape a la derecha;
+volver a la pista, cámara y pausa arriba. Nitro y derrape también aceleran. En Android se pone solo en pantalla completa;
+en iPhone hay que girarlo. Si va lento, baja **Nitidez** y quita **Sombras** en Ajustes.
+
 ## Cómo ganar
 
 - Acelera en el último medio segundo antes del «¡Ya!»: salida perfecta. Si aceleras mucho antes, patinas.

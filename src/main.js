@@ -1,6 +1,7 @@
 import { Vista } from './render/view.js';
 import { Audio2 } from './audio.js';
 import { Mandos } from './input.js';
+import { Tactil } from './touch.js';
 import { Hud } from './ui/hud.js';
 import { P as PANT, previa, pausa, resultados } from './ui/menus.js';
 import { Carrera, DT } from './core/race.js';
@@ -13,7 +14,7 @@ let p = G.cargar(leer()), fallo = false;
 const guardar = () => { try { localStorage.setItem(G.CLAVE, JSON.stringify(p)); } catch { if (!fallo) { fallo = true; alert('No se pudo guardar el progreso en este navegador. Usa Ajustes, Guardar copia.'); } } };
 
 let vista; try { vista = new Vista($('#c')); } catch { ui.innerHTML = '<div class="centro"><h2>No se puede mostrar el juego</h2><p>El navegador tiene desactivada la aceleración 3D (WebGL). Actívala en su configuración o prueba con Edge o Chrome.</p></div>'; throw new Error('sin WebGL'); }
-const audio = new Audio2(), mandos = new Mandos();
+const audio = new Audio2(), mandos = new Mandos(), tactil = new Tactil(mandos);
 let est = 'menu', pant = 'inicio', u = {}, cfg = null, C = null, hud = null, acum = 0, finT = 0, ult = 0;
 
 function aplicar() { const a = p.ajustes; audio.volumen(a.volumen); audio.musicaOn = a.musica; vista.sombras = a.sombras; vista.modo = a.camara || 0; const e = Math.min(devicePixelRatio, a.nitidez || 1.75); if (e !== vista.escala) { vista.escala = e; vista.ajustar(); } }
@@ -29,7 +30,7 @@ function empezar() {
   ui.innerHTML = '<div class="velo"><div class="centro"><h2 style="font-size:44px">Preparando la pista…</h2></div></div>'; est = 'carga'; $('#c').style.opacity = 1; const este = cfg;
   setTimeout(() => {
     if (est !== 'carga' || cfg !== este) return; C = new Carrera(cfg); C.record = cfg.modo === 'contrarreloj' ? p.tiempos[cfg.pista.id] : null; vista.cargar(C, p.fantasmas[cfg.pista.id]); ui.className = 'hud'; document.activeElement?.blur();
-    hud = new Hud(ui, C, audio, mandos.conMando ? 'Gatillo derecho para acelerar, A para el nitro, X para derrapar' : '<kbd>↑</kbd> acelerar  <kbd>← →</kbd> girar  <kbd>Espacio</kbd> nitro  <kbd>X</kbd> derrapar'); est = 'carrera'; mandos.activo = true; audio.enCarrera = true; acum = 0; finT = 0;
+    hud = new Hud(ui, C, audio, mandos.conMando ? 'Gatillo derecho para acelerar, A para el nitro, X para derrapar' : tactil.on ? 'Gira con la izquierda, acelera con la derecha' : '<kbd>↑</kbd> acelerar  <kbd>← →</kbd> girar  <kbd>Espacio</kbd> nitro  <kbd>X</kbd> derrapar'); tactil.montar(ui); est = 'carrera'; mandos.activo = true; audio.enCarrera = true; acum = 0; finT = 0;
   }, 60);
 }
 function pausar() { if (est !== 'carrera' || C.final) return; est = 'pausa'; mandos.activo = false; audio.callar(); u.seguro = null; capa(pausa(cfg, u)); }
@@ -45,7 +46,7 @@ const A = {
   ir: (q) => ir(q), u: (k, v) => { u[k] = v === '0' ? 0 : isNaN(v) ? v : +v; u.seguro = null; pintarMenu(); },
   copa: () => mostrarPrevia(G.carreraCopa(p)), copaIni: (id) => { const f = () => { if (G.iniciarCopa(p, id)) { guardar(); mostrarPrevia(G.carreraCopa(p)); } }; p.copa ? seguro('cambio', f) : f(); }, copaNo: () => seguro('copa', () => { p.copa = null; guardar(); pintarMenu(true); }),
   rapida: () => mostrarPrevia(G.carreraRapida(p, { pista: u.pista, modo: u.modo, lluvia: !!u.lluvia, vueltas: u.vueltas })), reloj: () => mostrarPrevia(G.carreraRapida(p, { pista: u.pista, modo: 'contrarreloj' })),
-  correr: empezar, seguir, repetir: () => { cfg = { ...G.carreraRapida(p, { pista: cfg.pista.id, modo: cfg.modo, lluvia: cfg.lluvia, vueltas: cfg.vueltas }) }; empezar(); },
+  correr: () => { tactil.horizontal(); empezar(); }, seguir, repetir: () => { cfg = { ...G.carreraRapida(p, { pista: cfg.pista.id, modo: cfg.modo, lluvia: cfg.lluvia, vueltas: cfg.vueltas }) }; empezar(); },
   abandonar: () => { if (cfg.tipo !== 'copa') return ir(cfg.modo === 'contrarreloj' ? 'reloj' : 'rapida'); seguro('abandonar', () => { const o = G.abandonar(p, cfg); guardar(); mostrarRes({ abandono: true }, o); }); },
   continuar: () => { if (cfg.tipo === 'copa') return u.fin ? ir('copas') : mostrarPrevia(G.carreraCopa(p)); ir(cfg.modo === 'contrarreloj' ? 'reloj' : 'rapida'); },
   comprar: (id) => { if (G.comprar(p, id)) { G.revisarLogros(p); audio.sonar('dinero'); guardar(); pintarMenu(); } }, usar: (id) => { p.actual = id; guardar(); pintarMenu(); }, mejorar: (m) => { if (G.mejorar(p, p.actual, m)) { G.revisarLogros(p); audio.sonar('dinero'); guardar(); pintarMenu(); } }, color: (k) => { p.autos[p.actual].color = k; guardar(); pintarMenu(); },
@@ -58,6 +59,7 @@ ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if
 ui.addEventListener('input', (e) => { const k = e.target.dataset.c, v = e.target.value; if (k === 'volumen') { audio.iniciar(); p.ajustes.volumen = +v; audio.volumen(+v); } });
 ui.addEventListener('change', (e) => { const k = e.target.dataset.c, v = e.target.value; if (k === 'piloto') p.piloto = v.trim() || 'Piloto'; if (k === 'num') p.num = Math.min(99, Math.max(1, Math.round(+v) || 27)); guardar(); if (k === 'piloto' || k === 'num') e.target.value = p[k]; });
 addEventListener('keydown', () => audio.iniciar(), { once: true });
+ui.addEventListener('click', () => tactil.horizontal(), { once: true });
 
 function mover(d) {
   const l = [...ui.querySelectorAll('.capa button, .capa input')], els = (l.length ? l : [...ui.querySelectorAll('button,input')]).filter((b) => !b.disabled && b.offsetParent), a = document.activeElement; if (!els.length) return; if (!els.includes(a)) return els[0].focus();

@@ -83,3 +83,38 @@ kbd{font:inherit;font-weight:700;background:#ffffff22;padding:1px 8px;border-rad
 @media(max-width:900px){.dos,.res{grid-template-columns:1fr}.barra,.pag{padding-left:22px;padding-right:22px}.lado{margin-left:22px}.inicio{padding:24px}.ficha{right:24px;bottom:24px}.torre{display:none}.mapa{width:130px;height:130px}.hv .g{font-size:70px}.aj{grid-template-columns:1fr;gap:6px}}
 @media(max-height:640px){.torre{display:none}.hv .g{font-size:72px}.mapa{width:140px;height:140px}.inicio{gap:10px;padding-top:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* pantallas táctiles: todo depende de html.tactil, el computador no cambia */
+.tac,#gira,.teclas.dedos{display:none}
+.tactil .teclas{display:none}.tactil .teclas.dedos{display:grid}
+.tactil,.tactil body{overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tactil{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--b:clamp(66px,23vh,104px)}
+.tactil #ui:not(.hud){padding-left:var(--sl);padding-right:var(--sr)}.tactil .velo{padding-left:var(--sl);padding-right:var(--sr)}
+.tactil .tac{display:block;position:absolute;inset:0;pointer-events:none;touch-action:none}
+.tz{position:absolute;bottom:calc(14px + var(--sb));display:grid;gap:12px;pointer-events:auto;touch-action:none}
+.tz.izq{left:calc(16px + var(--sl));grid-template-columns:var(--b) var(--b)}
+.tz.der{right:calc(16px + var(--sr));grid-template-columns:var(--b) var(--b)}
+.tb{height:var(--b);border-radius:18px;background:#0b161d99;border:2px solid #ffffff59;color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;touch-action:none}
+.tb svg{width:52%}.tb.s{height:calc(var(--b)*.76)}.tb.g{border-color:var(--ve)}.tb.f{border-color:var(--ro)}.tb.n{border-color:#4fc0ff}
+.tb.on{background:var(--am);border-color:var(--am);color:var(--tinta)}
+.tm{position:absolute;top:10px;right:calc(16px + var(--sr));display:flex;gap:10px;pointer-events:auto}
+.tm div{width:44px;height:44px;border-radius:12px;background:#0b161d99;display:grid;place-items:center;touch-action:none}.tm svg{width:24px}
+.tactil .torre{display:none}
+.tactil .hp{left:calc(18px + var(--sl));top:10px}.tactil .hp .g{font-size:54px}.tactil .hp .g small{font-size:24px}.tactil .hp p{font-size:16px}
+.tactil .mapa{left:calc(118px + var(--sl));top:8px;bottom:auto;width:92px;height:92px}
+.tactil .ht{right:calc(16px + var(--sr));top:60px}.tactil .ht .g{font-size:26px}.tactil .ht p{font-size:14px;line-height:1.2}
+.tactil .hv{left:50%;right:auto;bottom:calc(10px + var(--sb));width:150px;transform:translateX(-50%);text-align:center}.tactil .hv .g{font-size:46px}.tactil .hv .mar{font-size:22px;margin-right:8px}.tactil .hv p{font-size:13px;line-height:1.1}.tactil .rpm{height:6px;margin-top:4px}.tactil .nit{height:11px;margin-top:5px}.tactil .reb{height:20px;font-size:15px}
+.tactil .elim{top:8px}.tactil .elim .g{font-size:36px}.tactil .elim p{font-size:13px}
+.tactil .msg{top:22%}.tactil .msg .cuenta{font-size:clamp(80px,30vh,200px)}.tactil .msg p{font-size:17px}
+.tactil .contra{font-size:24px;padding:9px 18px}.tactil .ayuda{bottom:auto;top:62%;font-size:14px;padding:7px 14px}
+@media(orientation:portrait){.tactil #gira{position:fixed;inset:0;z-index:9;background:var(--fondo);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center}#gira svg{width:110px}#gira h2{font-size:38px}#gira p{max-width:300px;color:var(--sua)}}
+@media(max-height:520px) and (orientation:landscape){
+.tactil .barra{padding:10px 22px}.tactil .barra h2{font-size:26px}.tactil .volver{padding:10px 14px 10px 0}
+.tactil .inicio{padding:16px 24px;gap:8px}.tactil .inicio h1{font-size:60px}
+.tactil .menu{display:grid;grid-template-columns:auto auto;justify-content:start;gap:2px 26px}.tactil .menu button{font-size:24px;padding-top:9px;padding-bottom:9px}.tactil .menu small{display:block;margin-left:0;font-size:14px}
+.tactil .ficha{bottom:16px}.tactil .ficha .g{font-size:26px}
+.tactil .dos{grid-template-columns:minmax(220px,2fr) 3fr;gap:20px}.tactil .res{grid-template-columns:1fr 1fr;gap:24px;margin-top:12px}
+.tactil .pistas{grid-template-columns:repeat(3,1fr)}.tactil .pista svg{height:60px;margin-bottom:6px}.tactil .pista{padding:10px}
+.tactil .centro{padding:16px 24px}.tactil .lado{width:min(400px,54%)}.tactil .panel{padding:16px 18px}
+.tactil .velo .acc{position:sticky;bottom:0;padding:10px 0;margin-top:8px;background:#0b161d}
+}
