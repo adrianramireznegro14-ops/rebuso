@@ -1,9 +1,14 @@
 import { clamp, wrapAng } from './track.js';
 
+/** El aire pega el auto al piso: a 60 m/s hay un 20 % más de agarre (más con aerodinámica). */
+export const agarreDe = (st, v) => st.grip * (1 + (st.aero ?? 0.2) * Math.min(1.6, (v / 60) ** 2));
+/** Giro máximo (rad/s) con el volante a fondo. Frenar o soltar el gas carga el eje delantero y cierra la curva. */
+export const giroMax = (agarre, v, carga = 0) => Math.min(v / 7, (agarre * (1.17 + 0.16 * carga)) / Math.max(v, 5));
+
 export function crearAuto(st) {
   return {
     st, x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, yaw: 0, steer: 0, vf: 0, vl: 0, nitro: 0.35, draft: 0,
-    nitroOn: false, drift: 0, fuera: false, golpe: 0, impulso: 0, patina: 0, freno: false, throttle: 0,
+    nitroOn: false, drift: 0, fuera: false, golpe: 0, carga: 0, impulso: 0, patina: 0, freno: false, throttle: 0,
     pr: { i: 0, f: 0, lat: 0, nx: 0, nz: 0, y: 0, slope: 0, h: 0 }, dist: 0, slope: 0,
   };
 }
@@ -16,7 +21,9 @@ export function paso(c, inp, dt, track, env) {
   const abs = Math.abs(vf);
   c.fuera = Math.abs(c.pr.lat) > track.half + 0.4;
   const suelo = env.grip * (c.fuera ? st.tierra : 1), mano = inp.mano && abs > 6;
-  const agarre = st.grip * suelo;
+  // reparto de peso: +1 al frenar, 0,55 al soltar el gas; tarda un instante en pasar de un eje a otro
+  const cargaObj = vf < 4 ? 0 : inp.freno > 0 ? inp.freno : 0.55 * (1 - inp.gas); c.carga += (cargaObj - c.carga) * Math.min(1, 7 * dt);
+  const agarre = agarreDe(st, abs) * suelo * (1 + 0.05 * c.carga);
 
   // motor, nitro y rebufo
   c.nitroOn = !!inp.nitro && c.nitro > 0.01 && inp.gas > 0.1 && vf > 3;
@@ -40,10 +47,10 @@ export function paso(c, inp, dt, track, env) {
   vf += a * dt;
 
   // dirección
-  const obj = clamp(inp.dir, -1, 1), vel = Math.abs(obj) < Math.abs(c.steer) || obj * c.steer < 0 ? 9 : 5.5;
+  const obj = clamp(inp.dir, -1, 1), vel = Math.abs(obj) < Math.abs(c.steer) || obj * c.steer < 0 ? 13 : 9.5 * (st.giro ?? 1);
   c.steer += clamp(obj - c.steer, -vel * dt, vel * dt);
-  let giro = Math.min(abs / 7.5, (agarre * 1.1) / Math.max(abs, 5)); if (mano) giro *= 1.55;
-  c.yaw += (-c.steer * giro * Math.sign(vf || 1) - c.yaw) * Math.min(1, 11 * dt);
+  let giro = giroMax(agarre, abs, c.carga); if (mano) giro *= 1.5;
+  c.yaw += (-c.steer * giro * Math.sign(vf || 1) - c.yaw) * Math.min(1, 16 * (st.giro ?? 1) * dt);
 
   // agarre lateral
   const maxd = agarre * (mano ? 0.5 : 1) * dt, d = clamp(-vl * 0.5, -maxd, maxd);

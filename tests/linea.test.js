@@ -31,3 +31,10 @@ test('el invitado espera si la primera lista llega vacía', () => {
   const [c, s] = crear(); c.alPresencia([], true); assert.equal(s.cerrada, false); assert.equal(s.dentro, false); c.alPresencia([{ id: 'a', desde: 0 }], true); assert.ok(s.dentro); assert.equal(c.f.desde, 1);
   const [d, z] = crear(); let err; z.al = (t, m) => { if (t === 'error') err = m; }; d.alPresencia([], true); d.alPresencia([], false); assert.match(err, /No existe/);
 });
+test('todos salen en el mismo instante aunque sus relojes no coincidan', () => {
+  let t = 0; const cola = [], S = new Map(), desfase = { a: 0, b: 7300, c: -52000 }, demora = { a: 0, b: 60, c: 340 };
+  const aviso = () => { const l = [...S.values()].filter((c) => c.f).map((c) => structuredClone(c.f)); for (const c of S.values()) c.alPresencia(l); };
+  const entrar = (id, crear) => { const c = { alPresencia() {}, enviar: (tipo, d) => { for (const o of S.keys()) if (o !== id) cola.push({ t: t + demora[id] + demora[o], para: o, tipo, d: d && structuredClone(d), de: id }); }, presenciar: (f) => { c.f = structuredClone(f); aviso(); }, salir() {} }; const s = new Sala({ canal: c, codigo: 'ABCDE', crear, yo: { id, nombre: id, num: 1, color: '#112233', carId: 'chispa' }, cfg: { pista: 'bahia', vueltas: 1 }, ahora: () => t + desfase[id] }); s.al = (k, d) => { if (k === 'cargar') { s.carrera = new Carrera(d); s.listo(); } }; S.set(id, c); c.alPresencia([...S.values()].filter((x) => x.f).map((x) => structuredClone(x.f))); return s; };
+  const a = entrar('a', true), b = entrar('b'), c = entrar('c'), pasar = (ms) => { for (let k = 0; k < ms; k += 10) { t += 10; for (const m of cola.filter((q) => q.t <= t)) { cola.splice(cola.indexOf(m), 1); S.get(m.para).alMensaje(m.tipo, m.d, m.de); } if (t % 1000 === 0) [a, b, c].forEach((s) => s.latido()); } };
+  pasar(4000); assert.ok(a.empezar()); pasar(3000); const real = [a, b, c].map((s) => s.inicio - desfase[s.yo.id]); assert.ok(Math.max(...real) - Math.min(...real) <= 20, 'salidas: ' + real.join()); assert.ok(real[0] > t - 3000);
+});

@@ -82,7 +82,7 @@ export class Track {
   /** Velocidad posible en cada punto de la trazada para un auto dado. */
   perfil(st, env) {
     const { n, lineK, ds } = this, v = new Float64Array(n), g = st.grip * env.grip * 0.95, b = st.brake * Math.sqrt(env.grip) * 0.82;
-    for (let i = 0; i < n; i++) v[i] = Math.min(st.vmax * 1.3, Math.sqrt(g / Math.max(lineK[i], 1e-5)));
+    for (let i = 0; i < n; i++) { const q = Math.max(lineK[i], 1e-5) - (g * (st.aero ?? 0.2) * 0.9) / 3600; v[i] = q > 1e-5 ? Math.min(st.vmax * 1.3, Math.sqrt(g / q)) : st.vmax * 1.3; }
     for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * b * ds));
     return v;
   }

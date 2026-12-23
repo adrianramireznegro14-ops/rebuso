@@ -124,3 +124,15 @@ input[type=email],input[type=password]{background:#0a151b;border:1px solid var(-
 .tactil input{-webkit-user-select:text;font-size:16px}
 .cuenta{max-width:520px}.cuenta input{width:100%;margin-bottom:12px}
 .nombres{position:absolute;inset:0;overflow:hidden}.nombres span{position:absolute;left:0;top:0;padding:1px 8px;background:#0b161dc0;border-radius:3px;font-size:14px;font-weight:700;white-space:nowrap}
+
+/* salida: semáforo y presentación */
+.sem{top:5%;left:50%;transform:translateX(-50%);display:flex;gap:14px;padding:12px 18px;background:#0b161dee;border-radius:14px;border:2px solid #2b4452}.sem[hidden]{display:none}
+.sem i{width:clamp(30px,6vh,52px);aspect-ratio:1;border-radius:50%;background:#26343c}.sem i.on{background:#ff3524;box-shadow:0 0 26px #ff3524;animation:luz .22s ease-out}.sem.va i.on{background:#38ef6a;box-shadow:0 0 34px #38ef6a}
+.msg .cuenta{max-width:none;animation:cuenta .42s cubic-bezier(.2,1.5,.4,1)}
+.pres{left:0;bottom:13%;padding:18px 60px 20px 48px;background:linear-gradient(90deg,#0b161dee 70%,#0b161d00);border-left:10px solid var(--am);opacity:0;transform:translateX(-40px)}.pres .g{font-size:clamp(38px,8vh,76px)}.pres p{font-size:22px}
+#ui.previo .h:not(.pres){opacity:0!important}#ui .h{transition:opacity .3s}#ui.previo .pres{animation:entra .5s .15s ease-out forwards}
+@keyframes luz{from{transform:scale(.6)}}@keyframes cuenta{from{transform:scale(2.1);opacity:0}}@keyframes entra{to{opacity:1;transform:none}}
+.tactil .pres{left:var(--sl);bottom:18%;padding:10px 40px 12px 24px}.tactil .pres p{font-size:16px}.tactil .sem{top:4px;padding:7px 12px;gap:9px}.tactil .sem i{width:26px}#ui.previo .tac{opacity:0}
+@media(prefers-reduced-motion:reduce){.sem i.on,.msg .cuenta{animation:none}#ui.previo .pres{animation:none;opacity:1;transform:none}}
+/* taller: estilos */
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 18px}.ops button{padding:10px 12px;background:#0c1920;border-radius:3px;text-align:left;border:2px solid transparent}.ops button.on{border-color:var(--am)}.ops button:disabled{opacity:.5;cursor:not-allowed}.ops small{display:block;color:var(--am)}

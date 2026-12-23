@@ -71,9 +71,9 @@ export class Carrera {
     if (!this.final && (J ? J.fin != null : this.autos.every((c) => c.fin != null))) { this.final = true; this.ev('final', { puesto: J?.puesto }); }
   }
 
-  /** Auto de otra persona: sigue la última posición recibida (c.red) y la predice hasta 0,7 s. */
+  /** Auto de otra persona: sigue la última posición recibida (c.red) y la predice hasta 1 s. La edad del dato se conoce porque todos comparten reloj. */
   _remoto(c, dt) {
-    const r = c.red; if (!r) return; r.edad += dt; const vivo = r.edad < 0.7 ? 1 : 0, e = Math.min(r.edad, 0.7), k = 1 - Math.exp(-9 * dt); c.vx = r.vx * vivo; c.vz = r.vz * vivo; c.yaw = r.yaw * vivo; c.x += c.vx * dt; c.z += c.vz * dt; c.h += c.yaw * dt;
+    const r = c.red; if (!r) return; r.edad += dt; const vivo = r.edad < 1 ? 1 : 0, e = Math.min(r.edad, 1), k = 1 - Math.exp(-9 * dt); c.vx = r.vx * vivo; c.vz = r.vz * vivo; c.yaw = r.yaw * vivo; c.x += c.vx * dt; c.z += c.vz * dt; c.h += c.yaw * dt;
     const ex = r.x + r.vx * e - c.x, ez = r.z + r.vz * e - c.z, salto = ex * ex + ez * ez > 625; c.x += ex * (salto ? 1 : k); c.z += ez * (salto ? 1 : k); c.h = wrapAng(c.h + wrapAng(r.h + r.yaw * e - c.h) * (salto ? 1 : k));
     const s = Math.sin(c.h), q = Math.cos(c.h); c.vf = c.vx * s + c.vz * q; c.vl = -c.vx * q + c.vz * s; c.steer = r.steer; c.throttle = r.gas; c.freno = r.freno; c.nitroOn = r.nitro && !!vivo; c.fuera = Math.abs(c.pr.lat) > this.track.half + 0.4; c.drift = c.vf > 12 && Math.abs(Math.atan2(c.vl, c.vf)) > 0.13 ? 0.6 : 0;
     ubicar(c, this.track, salto); c.dist = r.dist + c.vf * e; c.vuelta = r.vuelta; c.tiempos = r.tiempos; c.fin = r.fin;

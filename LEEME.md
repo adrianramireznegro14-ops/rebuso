@@ -22,6 +22,9 @@ en iPhone hay que girarlo. Si va lento, baja **Nitidez** y quita **Sombras** en 
 
 - Acelera en el último medio segundo antes del «¡Ya!»: salida perfecta. Si aceleras mucho antes, patinas.
 - Pégate al auto de adelante: corres más y cargas nitro. Derrapar también lo carga.
+- Soltar el gas o frenar carga el eje delantero: el auto cierra más la curva. A alta velocidad el aire da más agarre.
+- En el taller hay diez piezas de cuatro niveles, que cambian el rendimiento, el aspecto o el sonido, y estilos (rines, franjas y neón) que solo cambian el aspecto.
+- La presentación de la parrilla se salta con cualquier tecla o toque; en línea no, porque todos salen a la vez.
 - Un podio en una copa abre la siguiente. Las medallas de contrarreloj son dinero rápido al principio.
 - Sin golpes, con vuelta rápida o con salida perfecta cobras más.
 

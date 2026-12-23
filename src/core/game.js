@@ -1,14 +1,15 @@
 // Partida guardada, dinero, copas y premios. Funciones sin gráficos: modifican la partida `p` y devuelven un detalle.
 import { COPAS, copaById, PUNTOS, RIVALES, MEDALLAS, PREMIO_MEDALLA } from '../data/cups.js';
-import { carById, statsDe, costoMejora, CARS } from '../data/cars.js';
+import { carById, statsDe, costoMejora, CARS, MEJORAS, ESTILOS, sinMejoras, limpiarUps, limpiarEstilo } from '../data/cars.js';
 import { trackById } from '../data/tracks.js';
 import { LOGROS } from '../data/achievements.js';
 import { rngDe } from './race.js';
 
 export const CLAVE = 'rebufo.partida.v1';
+const autoNuevo = (id) => ({ color: carById(id).color, ups: sinMejoras(), estilo: limpiarEstilo(), tiene: {} });
 export function nuevaPartida() {
   return {
-    v: 1, piloto: 'Piloto', num: 27, creditos: 1500, actual: 'chispa', autos: { chispa: { color: carById('chispa').color, ups: { motor: 0, llantas: 0, frenos: 0, nitro: 0 } } },
+    v: 1, piloto: 'Piloto', num: 27, creditos: 1500, actual: 'chispa', autos: { chispa: autoNuevo('chispa') },
     copa: null, trofeos: {}, medallas: {}, tiempos: {}, fantasmas: {}, logros: {}, est: { carreras: 0, victorias: 0, podios: 0, ganado: 0, metros: 0 },
     ajustes: { dificultad: 'normal', volumen: 0.6, musica: true, sombras: true, camara: 0 },
   };
@@ -19,6 +20,7 @@ export function cargar(texto) {
     const d = JSON.parse(texto); if (!d || d.v !== 1 || typeof d.creditos !== 'number' || !d.autos || !Object.keys(d.autos).length) return base;
     const p = { ...base, ...d, est: { ...base.est, ...d.est }, ajustes: { ...base.ajustes, ...d.ajustes } };
     for (const id of Object.keys(p.autos)) if (!carById(id)) delete p.autos[id];
+    for (const a of Object.values(p.autos)) { a.ups = limpiarUps(a.ups); a.estilo = limpiarEstilo(a.estilo); a.tiene ||= {}; }
     if (!p.autos[p.actual]) p.actual = Object.keys(p.autos)[0]; if (!p.actual) return base;
     if (p.copa && !copaById(p.copa.id)) p.copa = null; return p;
   } catch { return base; }
@@ -29,11 +31,18 @@ export const statsJugador = (p, id = p.actual) => statsDe(id, p.autos[id]?.ups);
 
 export function comprar(p, id) {
   const c = carById(id); if (!c || p.autos[id] || p.creditos < c.precio) return false;
-  p.creditos -= c.precio; p.autos[id] = { color: c.color, ups: { motor: 0, llantas: 0, frenos: 0, nitro: 0 } }; p.actual = id; return true;
+  p.creditos -= c.precio; p.autos[id] = autoNuevo(id); p.actual = id; return true;
 }
 export function mejorar(p, id, m) {
   const a = p.autos[id]; if (!a) return false; const costo = costoMejora(id, m, a.ups[m]); if (costo == null || p.creditos < costo) return false;
-  p.creditos -= costo; a.ups[m]++; return true;
+  p.creditos -= costo; a.ups[m] = (a.ups[m] || 0) + 1; return true;
+}
+export const tieneEstilo = (a, t, i) => i === 0 || !!a.tiene?.[t + i];
+/** Compra un estilo la primera vez y lo pone; si ya es tuyo, solo lo pone. */
+export function ponerEstilo(p, id, t, i) {
+  const a = p.autos[id], op = ESTILOS.find((e) => e.id === t)?.op[i]; if (!a || !op) return false;
+  if (!tieneEstilo(a, t, i)) { if (p.creditos < op[1]) return false; p.creditos -= op[1]; (a.tiene ||= {})[t + i] = 1; }
+  a.estilo = { ...limpiarEstilo(a.estilo), [t]: i }; return true;
 }
 export const copaAbierta = (p, id) => { const i = COPAS.findIndex((c) => c.id === id); return i === 0 || p.trofeos[COPAS[i - 1].id] >= 1; };
 export function iniciarCopa(p, id) {
@@ -47,15 +56,17 @@ export function tablaCopa(p) {
     .sort((a, b) => b.pts - a.pts || (b.jugador ? 1 : 0) - (a.jugador ? 1 : 0));
 }
 
-function rivales(copa, semilla) {
+const CUATRO = ['motor', 'llantas', 'frenos', 'nitro'];
+function rivales(copa, semilla, piezas = CUATRO) {
   const rng = rngDe(semilla), [n0, n1] = copa.nivel, [h0, h1] = copa.hab;
   // el orden de fuerza es estable en la copa: hay rivales a batir
   return RIVALES.map((r, i) => {
     const f = 1 - i / (RIVALES.length - 1), carId = copa.rivales[i % copa.rivales.length], nv = Math.round(n0 + (n1 - n0) * f);
-    return { ...r, carId, stats: statsDe(carId, { motor: nv, llantas: nv, frenos: nv, nitro: nv }), hab: h0 + (h1 - h0) * f + (rng() - 0.5) * 0.08 };
+    const ups = limpiarUps(Object.fromEntries(piezas.map((k) => [k, nv])));
+    return { ...r, carId, ups, estilo: { rin: i % 4, franja: (i * 3 + 1) % 4, neon: 0 }, stats: statsDe(carId, ups), hab: h0 + (h1 - h0) * f + (rng() - 0.5) * 0.08 };
   });
 }
-const yo = (p) => ({ nombre: p.piloto, num: p.num, color: p.autos[p.actual].color, carId: p.actual, stats: statsJugador(p), hab: 0.8, jugador: true });
+const yo = (p) => ({ nombre: p.piloto, num: p.num, color: p.autos[p.actual].color, carId: p.actual, ups: p.autos[p.actual].ups, estilo: p.autos[p.actual].estilo, stats: statsJugador(p), hab: 0.8, jugador: true });
 
 /** Configuración de la siguiente carrera de la copa en curso. */
 export function carreraCopa(p, semilla = Date.now()) {
@@ -68,8 +79,8 @@ export function carreraCopa(p, semilla = Date.now()) {
 export function carreraRapida(p, { pista, modo = 'carrera', lluvia = false, vueltas }, semilla = Date.now()) {
   const cfg = { tipo: 'rapida', pista: trackById(pista), modo, lluvia, vueltas, dificultad: p.ajustes.dificultad, semilla };
   if (modo === 'contrarreloj') return { ...cfg, lluvia: false, vueltas: 3, parrilla: [yo(p)] };
-  const i = CARS.findIndex((c) => c.id === p.actual), u = p.autos[p.actual].ups, nv = (u.motor + u.llantas + u.frenos + u.nitro) / 4;
-  const rs = rivales({ rivales: [CARS[i].id, CARS[Math.max(0, i - 1)].id], nivel: [Math.max(0, nv - 1), Math.min(4, nv + 1)], hab: [-0.3, 0.6] }, semilla);
+  const i = CARS.findIndex((c) => c.id === p.actual), u = p.autos[p.actual].ups, nv = MEJORAS.reduce((a, m) => a + (u[m.id] || 0), 0) / MEJORAS.length; // los rivales llevan las mismas clases de piezas que tú
+  const rs = rivales({ rivales: [CARS[i].id, CARS[Math.max(0, i - 1)].id], nivel: [Math.max(0, nv - 1), Math.min(4, nv + 1)], hab: [-0.3, 0.6] }, semilla, MEJORAS.map((m) => m.id));
   const parrilla = rs.reverse(); parrilla.push(yo(p)); // se sale último
   return { ...cfg, base: 900 + CARS[i].precio * 0.055, parrilla };
 }
@@ -80,7 +91,7 @@ function cerrarCopa(p, copa, puesto, out, linea) {
   if (!antes || puesto < antes) p.trofeos[copa.id] = puesto;
   if (puesto === 1 && copa.regalo && antes !== 1) {
     const g = copa.regalo; if (p.autos[g]) linea(`Ya tenías el ${carById(g).nombre}: su valor`, carById(g).precio * 0.5);
-    else { p.autos[g] = { color: carById(g).color, ups: { motor: 0, llantas: 0, frenos: 0, nitro: 0 } }; out.regalo = g; }
+    else { p.autos[g] = autoNuevo(g); out.regalo = g; }
   }
 }
 const nuevoCobro = (p) => {

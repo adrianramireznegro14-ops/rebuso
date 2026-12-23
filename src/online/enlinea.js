@@ -31,9 +31,9 @@ export class EnLinea {
   abrir(codigo) {
     const crear = !codigo; codigo = (codigo || codigoNuevo()).toUpperCase().trim(); return this._hacer(async () => {
       if (!/^[A-Z2-9]{5}$/.test(codigo)) throw new Error('El código tiene 5 letras o números.'); const p = this.j.partida(), canal = await this.nube.canal(codigo, this.yo.id), malla = typeof RTCPeerConnection === 'undefined' ? null : new Malla(this.yo.id, (para, d) => canal.enviar('rtc', { ...d, para }));
-      const s = (this.sala = new Sala({ canal, malla, codigo, crear, yo: { id: this.yo.id, nombre: this.yo.nombre, num: p.num, color: p.autos[p.actual].color, carId: p.actual }, cfg: { pista: 'bahia', vueltas: 2 } })); this.tAnuncio = 0;
+      const s = (this.sala = new Sala({ canal, malla, codigo, crear, yo: { id: this.yo.id, nombre: this.yo.nombre, num: p.num, color: p.autos[p.actual].color, carId: p.actual, ups: p.autos[p.actual].ups, estilo: p.autos[p.actual].estilo }, cfg: { pista: 'bahia', vueltas: 2 } })); this.tAnuncio = 0;
       const mal = (t) => { if (this.sala !== s) return; this.sala = null; this.error = t; this.j.ir('linea'); }; canal.alError = (t) => { s.salir(); mal(t); }; canal.alReconectar = () => s.dentro && canal.presenciar(s.yo);
-      s.al = (t, d) => { if (this.sala !== s) return; if (t === 'error') mal(d); else if (t === 'cambio') this.j.pintar('sala'); else if (t === 'cargar') this.j.cargar(d); else if (t === 'ya') this.j.arrancar(); }; canal.abrir(); this.j.ir('sala');
+      s.al = (t, d) => { if (this.sala !== s) return; if (t === 'error') mal(d); else if (t === 'cambio') this.j.pintar('sala'); else if (t === 'cargar') this.j.cargar(d); else if (t === 'ya') this.j.arrancar(d); }; canal.abrir(); this.j.ir('sala');
     });
   }
   salirSala() { const s = this.sala; this.sala = null; s?.salir(); this.error = ''; this.j.ir('linea'); this.verSalas(); }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as G from '../src/core/game.js'; import { Carrera } from '../src/core/race.js'; import { COPAS } from '../src/data/cups.js'; import { CARS } from '../src/data/cars.js'; import { TRACKS } from '../src/data/tracks.js';
+import * as G from '../src/core/game.js'; import { Carrera } from '../src/core/race.js'; import { COPAS } from '../src/data/cups.js'; import { CARS } from '../src/data/cars.js'; import { TRACKS } from '../src/data/tracks.js'; import { VOCES } from '../src/data/voces.js'; import { Audio2 } from '../src/audio.js';
 /** Corre la carrera con el piloto automático en el lugar del jugador. */
 export function correr(cfg, hab = 0.85) {
   const c = new Carrera(cfg), J = c.jugador; J.ia.hab = hab; let k = 0;
@@ -51,4 +51,16 @@ if (process.env.VER) test('equilibrio', () => {
     const res = []; let tot = 0, o; for (let k = 0; k < copa.carreras.length; k++) { const cfg = G.carreraCopa(p, 7 + k), c = correr(cfg, hab), r = c.resumen(); o = G.cobrar(p, cfg, r); tot += o.total; res.push(`${r.puesto}(${r.golpes}g)`); }
     console.log(copa.id, id + '+' + n, 'hab', hab, res.join(' '), 'copa', o.copa.puesto, 'ganó', tot);
   }
+});
+test('piezas y estilos: partidas viejas, compras y límites', () => {
+  const v = G.cargar(JSON.stringify({ v: 1, creditos: 5000, actual: 'chispa', autos: { chispa: { color: '#fff', ups: { motor: 2, llantas: 0, frenos: 0, nitro: 0 } } } })); assert.equal(v.autos.chispa.ups.motor, 2); assert.equal(v.autos.chispa.ups.turbo, 0);
+  assert.ok(G.mejorar(v, 'chispa', 'turbo')); assert.equal(v.autos.chispa.ups.turbo, 1); assert.ok(v.creditos < 5000);
+  v.creditos = 1000; assert.equal(G.ponerEstilo(v, 'chispa', 'neon', 1), false); assert.ok(G.ponerEstilo(v, 'chispa', 'rin', 1)); assert.equal(v.creditos, 100); assert.ok(G.ponerEstilo(v, 'chispa', 'rin', 0)); assert.ok(G.ponerEstilo(v, 'chispa', 'rin', 1)); assert.equal(v.creditos, 100); assert.equal(G.ponerEstilo(v, 'chispa', 'rin', 99), false);
+});
+test('cada auto tiene su propia voz y su propia forma', () => {
+  assert.equal(new Set(CARS.map((c) => c.forma)).size, CARS.length); assert.ok(CARS.every((c) => VOCES[c.id])); assert.equal(new Set(CARS.map((c) => JSON.stringify(VOCES[c.id]))).size, CARS.length);
+});
+test('sin sonido activado, ningún efecto detiene el juego', () => {
+  const a = new Audio2(), J = { vf: 30, throttle: 1, draft: 0, drift: 0, info: { carId: 'toro', ups: { escape: 4, turbo: 4 } } };
+  for (const s of ['clic', 'conteo', 'salida', 'presenta', 'adelanto', 'vuelta', 'dinero', 'trofeo', 'mal', 'eliminado']) a.sonar(s); a.carrera(J, [], 60, false); a.probar('toro'); a.golpe(9); a.callar();
 });

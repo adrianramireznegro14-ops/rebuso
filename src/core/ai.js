@@ -1,4 +1,5 @@
 import { clamp, wrapAng } from './track.js';
+import { agarreDe, giroMax } from './physics.js';
 
 /** Piloto automático: sigue la trazada ideal, adelanta y gestiona el nitro. Usa los mismos mandos que el jugador. */
 export class Piloto {
@@ -39,7 +40,7 @@ export class Piloto {
     const lat = clamp(t.line[j] + this.desvio, -borde, borde);
     const dx = t.x[j] + t.nx[j] * lat - c.x, dz = t.z[j] + t.nz[j] * lat - c.z;
     const err = wrapAng(Math.atan2(dx, dz) - c.h);
-    const giro = Math.max(0.05, Math.min(v / 7.5, (c.st.grip * this.env.grip * 1.1) / Math.max(v, 5)));
+    const giro = Math.max(0.05, giroMax(agarreDe(c.st, v) * this.env.grip, v, c.carga));
     inp.dir = clamp((-2 * Math.max(v, 4) * Math.sin(err)) / Math.hypot(dx, dz) / giro, -1, 1);
 
     // velocidad: la que permite la curva, ajustada por habilidad
