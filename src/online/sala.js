@@ -23,14 +23,14 @@ export class Sala {
   constructor({ canal, yo, codigo, crear, malla = null, cfg, ahora = () => Date.now() }) {
     this.c = canal; this.yo = yo; this.codigo = codigo; this.crear = crear; this.malla = malla; this.ahora = ahora; this.al = () => {};
     this.miembros = []; this.cfg = limpiarCfg(cfg); this.fase = 'sala'; this.dentro = false; this.cerrada = false; this.seq = 0; this.ult = new Map(); this.ausente = new Map(); this.listos = new Set(); this.envio = 0;
-    canal.alPresencia = (l) => this._presencia(l); canal.alMensaje = (t, d, de) => this._mensaje(t, d, de); if (malla) malla.alDato = (de, d) => this._estado(de, d);
+    canal.alPresencia = (l, provisional) => this._presencia(l, provisional); canal.alMensaje = (t, d, de) => this._mensaje(t, d, de); if (malla) malla.alDato = (de, d) => this._estado(de, d);
   }
   get anfitrion() { return this.miembros[0]?.id === this.yo.id; }
   _error(t) { if (this.cerrada) return; this.salir(); this.al('error', t); }
-  _presencia(lista) {
+  _presencia(lista, provisional = false) {
     if (this.cerrada) return; const l = lista.map(ficha).filter(Boolean).sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)), otros = l.filter((m) => m.id !== this.yo.id);
     if (!this.dentro) {
-      if (this.crear && otros.length) return this._error('Ese código ya está en uso. Crea la sala otra vez.'); if (!this.crear && !otros.length) return this._error('No existe una sala con ese código.'); if (otros.length >= MAX) return this._error('La sala está llena.');
+      if (this.crear && otros.length) return this._error('Ese código ya está en uso. Crea la sala otra vez.'); if (!this.crear && !otros.length) return provisional ? undefined : this._error('No existe una sala con ese código.'); if (otros.length >= MAX) return this._error('La sala está llena.');
       this.dentro = true; this.yo.desde = this.crear ? 0 : Math.max(...otros.map((m) => m.desde)) + 1; return this.c.presenciar(this.yo);
     }
     if (!l.some((m) => m.id === this.yo.id)) return; if (l.findIndex((m) => m.id === this.yo.id) >= MAX) return this._error('La sala está llena.');

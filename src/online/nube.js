@@ -22,11 +22,12 @@ export function crearNubeReal(url, clave) {
     salas: async () => (await ok(sb.from('salas').select('codigo,pista,jugadores,perfiles(nombre)').order('actualizado', { ascending: false }).limit(12))).map((s) => ({ ...s, nombre: s.perfiles?.nombre || 'Piloto' })),
     anunciar: (codigo, pista, jugadores) => ok(sb.rpc('anunciar_sala', { c: codigo, p: pista, j: jugadores })),
     async canal(codigo, id) {
-      await sb.realtime.setAuth(); const ch = sb.channel('sala:' + codigo, { config: { private: true, broadcast: { self: false }, presence: { key: id } } }); let listo = false, visto = false, fuera = false;
+      await sb.realtime.setAuth(); const ch = sb.channel('sala:' + codigo, { config: { private: true, broadcast: { self: false }, presence: { key: id } } }); let listo = false, visto = false, fuera = false, desde = 0;
       const c = { alMensaje() {}, alPresencia() {}, alError() {}, enviar: (t, d) => { if (listo) ch.send({ type: 'broadcast', event: 'm', payload: { t, d, de: id } }); }, presenciar: (f) => ch.track(f), salir: () => { fuera = true; return sb.removeChannel(ch); } };
-      const lista = () => { visto = true; c.alPresencia(Object.values(ch.presenceState()).map((v) => v[v.length - 1])); };
+      // La primera lista suele llegar vacía aunque haya gente: hasta los 6 s es provisional.
+      const lista = (firme = Date.now() - desde >= 6000) => { visto = true; c.alPresencia(Object.values(ch.presenceState()).map((v) => v[v.length - 1]), !firme); };
       c.abrir = () => ch.on('presence', { event: 'sync' }, () => listo && lista()).on('broadcast', { event: 'm' }, ({ payload: p }) => p && c.alMensaje(p.t, p.d, p.de)).subscribe((s) => {
-        if (s === 'SUBSCRIBED') { const vuelve = listo; listo = true; if (vuelve) c.alReconectar?.(); else setTimeout(() => visto || lista(), 1500); }
+        if (s === 'SUBSCRIBED') { const vuelve = listo; listo = true; if (vuelve) c.alReconectar?.(); else { desde = Date.now(); setTimeout(() => visto || lista(), 1500); setTimeout(() => fuera || lista(true), 6000); } }
       }), setTimeout(() => listo || fuera || c.alError('No se pudo abrir la sala. Revisa tu internet e inténtalo otra vez.'), 12000); // la librería reintenta sola: Realtime tarda en despertar
       return c;
     },

@@ -26,3 +26,8 @@ test('los datos ajenos se limpian', () => {
   const f = ficha({ id: 'q', nombre: 'x'.repeat(99), num: 'NaN', color: 'red;background:url(x)', carId: '__proto__' }); assert.equal(f.nombre.length, 16); assert.equal(f.color, '#8899aa'); assert.equal(f.carId, 'chispa'); assert.equal(ficha({}), null);
   assert.deepEqual(limpiarCfg({ pista: 'no', vueltas: 9999 }), { pista: 'bahia', vueltas: 2, lluvia: false }); assert.equal(aplicar({}, [1, 2, null, 4, 5, 6, 7, 8, 9, 0, 1, 1]), false); assert.equal(aplicar({}, 'x'), false);
 });
+test('el invitado espera si la primera lista llega vacía', () => {
+  const crear = () => { const c = { enviar() {}, salir() {}, presenciar: (f) => { c.f = f; } }; return [c, new Sala({ canal: c, codigo: 'ABCDE', crear: false, yo: { id: 'b', nombre: 'B', num: 5, color: '#112233', carId: 'chispa' } })]; };
+  const [c, s] = crear(); c.alPresencia([], true); assert.equal(s.cerrada, false); assert.equal(s.dentro, false); c.alPresencia([{ id: 'a', desde: 0 }], true); assert.ok(s.dentro); assert.equal(c.f.desde, 1);
+  const [d, z] = crear(); let err; z.al = (t, m) => { if (t === 'error') err = m; }; d.alPresencia([], true); d.alPresencia([], false); assert.match(err, /No existe/);
+});

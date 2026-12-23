@@ -51,5 +51,8 @@ Las claves van en `.env.local`, que git ignora; `.env.example` explica dónde sa
     node tools/probar-nube.mjs    carrera real entre dos cuentas temporales (1 minuto)
     npm run dev                   prueba local con nube simulada: dos pestañas = dos jugadores
 
+Enlace para jugar y compartir: https://rebufo-carreras.netlify.app (abierto a cualquiera).
+El enlace antiguo de GitHub Pages (`index.html` de la raíz) ya no se usa ni se actualiza; no se borra porque puede haber partidas guardadas en ese navegador (Ajustes → Guardar copia / Cargar copia).
+
 Las posiciones viajan directo entre los jugadores (WebRTC) y, si una red no lo permite, por Supabase con menos frecuencia.
 En línea todos los autos rinden igual. Los tiempos los calcula cada equipo: alguien con conocimientos podría falsear un récord.
