@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+/** Comparte vértices para que la luz pase de una cara a otra sin aristas. */
+export const redondear = (g) => { g.deleteAttribute('normal'); const q = mergeVertices(g, 1e-3); q.computeVertexNormals(); return q; };
 export const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Une piezas [geometría, color, {p,r,s}] en una sola geometría con color por vértice. */
+/** Une piezas [geometría, color, {p,r,s,n}] en una sola geometría con color por vértice. Con n se conservan las normales (superficies curvas). */
 export function unir(piezas) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  return mergeGeometries(piezas.map(([g, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] } = {}]) => {
+  return mergeGeometries(piezas.map(([g, color, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], n: curvo } = {}]) => {
     g = g.index ? g.toNonIndexed() : g.clone(); m.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(...r)), new THREE.Vector3(...s)); g.applyMatrix4(m);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
     const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); return g;
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (!curvo) g.computeVertexNormals(); return g;
   }));
 }
 export function lienzo(w, h, fn, { repetir = true, srgb = true } = {}) {

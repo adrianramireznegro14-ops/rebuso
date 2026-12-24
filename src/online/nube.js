@@ -1,5 +1,8 @@
 // Cuentas, partida en la nube, récords y salas con Supabase. La clave que va aquí es la pública.
 import { createClient } from '@supabase/supabase-js';
+import { TRAZADO } from '../data/tracks.js';
+// Cada trazado tiene su propia tabla de récords; la base solo admite letras: bahia, bahiab, bahiac…
+const tabla = (pista) => pista + (TRAZADO > 1 ? String.fromCharCode(96 + TRAZADO) : '');
 const ERR = [[/invalid login/i, 'Correo o clave incorrectos.'], [/already registered|already been registered/i, 'Ese correo ya tiene cuenta. Entra con tu clave.'], [/password/i, 'La clave debe tener al menos 6 caracteres.'], [/email/i, 'Revisa el correo.'], [/rate limit|too many/i, 'Demasiados intentos. Espera un momento.'], [/database error/i, 'Ese nombre no está disponible. Prueba con otro.'], [/fetch|network/i, 'No hay conexión. Revisa tu internet.']];
 const claro = (e) => new Error(ERR.find(([r]) => r.test(e?.message || ''))?.[1] || 'No se pudo completar. Inténtalo otra vez.');
 const ok = async (q) => { let r; try { r = await q; } catch (e) { throw claro(e); } if (r.error) throw claro(r.error); return r.data; };
@@ -17,8 +20,8 @@ export function crearNubeReal(url, clave) {
     cerrar: () => sb.auth.signOut({ scope: 'local' }),
     leerPartida: async (id) => (await ok(sb.from('partidas').select('datos').eq('id', id).maybeSingle()))?.datos || null,
     guardarPartida: (id, datos) => ok(sb.from('partidas').upsert({ id, datos, actualizado: new Date().toISOString() })),
-    tiempo: (pista, t) => ok(sb.rpc('registrar_tiempo', { p: pista, t })),
-    records: async (pista) => (await ok(sb.from('tiempos').select('id,tiempo,perfiles(nombre)').eq('pista', pista).order('tiempo').limit(20))).map((f) => ({ id: f.id, tiempo: f.tiempo, nombre: f.perfiles?.nombre || 'Piloto' })),
+    tiempo: (pista, t) => ok(sb.rpc('registrar_tiempo', { p: tabla(pista), t })),
+    records: async (pista) => (await ok(sb.from('tiempos').select('id,tiempo,perfiles(nombre)').eq('pista', tabla(pista)).order('tiempo').limit(20))).map((f) => ({ id: f.id, tiempo: f.tiempo, nombre: f.perfiles?.nombre || 'Piloto' })),
     salas: async () => (await ok(sb.from('salas').select('codigo,pista,jugadores,perfiles(nombre)').order('actualizado', { ascending: false }).limit(12))).map((s) => ({ ...s, nombre: s.perfiles?.nombre || 'Piloto' })),
     anunciar: (codigo, pista, jugadores) => ok(sb.rpc('anunciar_sala', { c: codigo, p: pista, j: jugadores })),
     async canal(codigo, id) {

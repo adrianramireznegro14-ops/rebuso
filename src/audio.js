@@ -14,7 +14,9 @@ export class Audio2 {
     this.turbo = ruido('bandpass', 2000, 14);
     this.mg = g(.0); this.mg.connect(this.m); this.paso = 0; this.sig = x.currentTime + .1; setInterval(() => this._musica(), 60);
   }
-  volumen(v) { this.vol = v; if (this.x) this.m.gain.setTargetAtTime(v, this.x.currentTime, .05); }
+  volumen(v) { this.vol = v; if (this.x) this.m.gain.setTargetAtTime(v * (this.bajo ? .4 : 1), this.x.currentTime, .05); }
+  /** Baja el juego mientras alguien habla, para que se entienda. */
+  bajar(on) { if (!!this.bajo === on) return; this.bajo = on; if (this.x) this.m.gain.setTargetAtTime(this.vol * (on ? .4 : 1), this.x.currentTime, on ? .08 : .4); }
   _p(par, v, t = .05) { par.setTargetAtTime(v, this.x.currentTime, t); }
   _voz(M, z, rpm, brillo) {
     if (M.voz !== z) { M.voz = z; M.a.type = z.a; M.b.type = z.b[0]; M.c.type = z.c[0]; M.f.Q.value = z.q; this._p(M.gb.gain, z.b[2], .02); this._p(M.gc.gain, z.c[2], .02); }

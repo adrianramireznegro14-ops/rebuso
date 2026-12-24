@@ -1,5 +1,6 @@
 // Convierte los vértices de una pista en muestras uniformes con tangente, curvatura, límites y trazada ideal.
 const PASO = 2.5;
+export const RAMPA = { largo: 13, ancho: 5.4, alto: 1.7, bisel: 1.2 };
 export const wrapAng = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -59,7 +60,19 @@ export class Track {
     }
     for (let i = 0; i < n; i++) this.k[i] = wrapAng(this.h[(i + 1) % n] - this.h[(i + n - 1) % n]) / (2 * this.ds); // + = izquierda
     this.lim = this.half + def.escape;
-    this._trazada();
+    this._ponerRampas(def); this._trazada();
+  }
+
+  /** Cada rampa: s donde empieza, lateral y muestras que ocupa. */
+  _ponerRampas(def) {
+    const o = { i: 0 }; this.rampas = (def.rampas || []).map(([v, f, lat]) => { const a = def.puntos[v], b = def.puntos[(v + 1) % def.puntos.length]; this.proyectar(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, o, true); return { s: (o.i + o.f) * this.ds, lat, ...RAMPA }; });
+  }
+  /** Altura de la rampa bajo un punto proyectado; deja en out {h, m}: altura y pendiente. Fuera de rampas es 0. */
+  rampa(pr, out) {
+    out.h = out.m = 0; for (const r of this.rampas) {
+      const d = (((pr.i + pr.f) * this.ds - r.s) % this.L + this.L) % this.L; if (d > r.largo) continue; const l = Math.abs(pr.lat - r.lat) - r.ancho / 2; if (l > r.bisel) continue;
+      const k = l > 0 ? 1 - l / r.bisel : 1, t = d / r.largo; out.h = r.alto * t ** 1.5 * k; out.m = (1.5 * r.alto * Math.sqrt(t) * k) / r.largo;
+    } return out;
   }
 
   _trazada() {
@@ -77,13 +90,15 @@ export class Track {
       kk[i] = Math.abs(wrapAng(h2 - h1)) / (0.5 * Math.hypot(c[0] - a[0], c[1] - a[1]));
     }
     this.line = o; this.lineK = kk;
+    // tramo en el aire: ahí no se puede frenar, así que el piloto automático que salta llega ya frenado
+    this.vuelo = new Uint8Array(n); for (const r of this.rampas) { const i0 = Math.round(r.s / this.ds); for (let k = 0; k * this.ds < r.largo + 48; k++) this.vuelo[(i0 + k) % n] = 1; }
   }
 
   /** Velocidad posible en cada punto de la trazada para un auto dado. */
-  perfil(st, env) {
+  perfil(st, env, salta = false) {
     const { n, lineK, ds } = this, v = new Float64Array(n), g = st.grip * env.grip * 0.95, b = st.brake * Math.sqrt(env.grip) * 0.82;
     for (let i = 0; i < n; i++) { const q = Math.max(lineK[i], 1e-5) - (g * (st.aero ?? 0.2) * 0.9) / 3600; v[i] = q > 1e-5 ? Math.min(st.vmax * 1.3, Math.sqrt(g / q)) : st.vmax * 1.3; }
-    for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + 2 * b * ds));
+    for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % n] ** 2 + (salta && this.vuelo[i] ? 0 : 2 * b * ds)));
     return v;
   }
 

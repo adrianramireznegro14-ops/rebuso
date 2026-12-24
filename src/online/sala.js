@@ -3,11 +3,13 @@
 import { carById, statsDe, limpiarUps, limpiarEstilo } from '../data/cars.js';
 import { TRACKS, trackById } from '../data/tracks.js';
 export const ESPERA_SALIDA = 4200; // ms entre el aviso del anfitrión y el inicio de la cuenta: cabe la presentación en todos los equipos
+/** Quien tenga otra versión de las pistas vería otra carrera: no se mezclan en una sala. */
+export const VERSION = 2;
 export const MAX = 6, VUELTAS = [1, 2, 3, 5];
 const N = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 
 // Todo lo que llega de otro jugador se limpia antes de usarlo.
-export const ficha = (d) => d && typeof d.id === 'string' && d.id.length < 64 ? { id: d.id, nombre: String(d.nombre || 'Piloto').slice(0, 16), num: Math.min(99, Math.max(1, Math.round(+d.num) || 1)), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#8899aa', carId: carById(d.carId) ? d.carId : 'chispa', ups: limpiarUps(d.ups), estilo: limpiarEstilo(d.estilo), desde: N(d.desde) ? d.desde : 1e9 } : null;
+export const ficha = (d) => d && typeof d.id === 'string' && d.id.length < 64 ? { id: d.id, nombre: String(d.nombre || 'Piloto').slice(0, 16), num: Math.min(99, Math.max(1, Math.round(+d.num) || 1)), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#8899aa', carId: carById(d.carId) ? d.carId : 'chispa', ups: limpiarUps(d.ups), estilo: limpiarEstilo(d.estilo), mic: !!d.mic, desde: N(d.desde) ? d.desde : 1e9 } : null;
 export const limpiarCfg = (c) => ({ pista: TRACKS.some((t) => t.id === c?.pista) ? c.pista : TRACKS[0].id, vueltas: VUELTAS.includes(c?.vueltas) ? c.vueltas : 2, lluvia: !!c?.lluvia });
 
 /** Mismo rendimiento para todos: gana quien maneja mejor, no quien lleva más horas. */
@@ -22,14 +24,15 @@ export function aplicar(c, a, edad = 0) {
 
 export class Sala {
   constructor({ canal, yo, codigo, crear, malla = null, cfg, ahora = () => Date.now() }) {
-    this.c = canal; this.yo = yo; this.codigo = codigo; this.crear = crear; this.malla = malla; this.ahora = ahora; this.al = () => {};
+    this.c = canal; this.yo = yo; yo.v = VERSION; this.codigo = codigo; this.crear = crear; this.malla = malla; this.ahora = ahora; this.al = () => {};
     this.miembros = []; this.cfg = limpiarCfg(cfg); this.fase = 'sala'; this.dentro = false; this.cerrada = false; this.seq = 0; this.ult = new Map(); this.ausente = new Map(); this.listos = new Set(); this.envio = 0; this.reloj = null; this.inicio = null;
     canal.alPresencia = (l, provisional) => this._presencia(l, provisional); canal.alMensaje = (t, d, de) => this._mensaje(t, d, de); if (malla) malla.alDato = (de, d) => this._estado(de, d);
   }
   get anfitrion() { return this.miembros[0]?.id === this.yo.id; }
   _error(t) { if (this.cerrada) return; this.salir(); this.al('error', t); }
   _presencia(lista, provisional = false) {
-    if (this.cerrada) return; const l = lista.map(ficha).filter(Boolean).sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)), otros = l.filter((m) => m.id !== this.yo.id);
+    if (this.cerrada) return; const hay = lista.length; lista = lista.filter((d) => d?.v === VERSION); if (!this.dentro && !this.crear && hay && !lista.length) return this._error('Esa sala usa otra versión del juego. Recarguen la página en todos los equipos.');
+    const l = lista.map(ficha).filter(Boolean).sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1)), otros = l.filter((m) => m.id !== this.yo.id);
     if (!this.dentro) {
       if (this.crear && otros.length) return this._error('Ese código ya está en uso. Crea la sala otra vez.'); if (!this.crear && !otros.length) return provisional ? undefined : this._error('No existe una sala con ese código.'); if (otros.length >= MAX) return this._error('La sala está llena.');
       this.dentro = true; this.yo.desde = this.crear ? 0 : Math.max(...otros.map((m) => m.desde)) + 1; return this.c.presenciar(this.yo);
@@ -52,6 +55,8 @@ export class Sala {
   }
   /** El invitado le pregunta la hora al anfitrión; con eso todos salen en el mismo instante. */
   _preguntarHora() { const j = this.miembros[0]?.id; if (!j || this.anfitrion || !this.dentro) return; if ((this.reloj?.de === j ? this.reloj.n : 0) < 6) this.c.enviar('hora', { para: j, a: this.ahora() }); }
+  /** Avisa a los demás si mi micrófono está abierto. */
+  avisarMic(on) { if (!!this.yo.mic === on || this.cerrada) return; this.yo.mic = on; if (this.dentro) this.c.presenciar(this.yo); }
   configurar(c) { if (!this.anfitrion || this.fase !== 'sala') return; this.cfg = limpiarCfg({ ...this.cfg, ...c }); this.c.enviar('cfg', this.cfg); this.al('cambio'); }
   empezar(azar = Math.random) {
     if (!this.anfitrion || this.fase !== 'sala' || this.miembros.length < 2) return false; const pilotos = this.miembros.slice(); for (let i = pilotos.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [pilotos[i], pilotos[j]] = [pilotos[j], pilotos[i]]; }

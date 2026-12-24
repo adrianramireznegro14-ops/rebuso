@@ -5,10 +5,28 @@ export const agarreDe = (st, v) => st.grip * (1 + (st.aero ?? 0.2) * Math.min(1.
 /** Giro máximo (rad/s) con el volante a fondo. Frenar o soltar el gas carga el eje delantero y cierra la curva. */
 export const giroMax = (agarre, v, carga = 0) => Math.min(v / 7, (agarre * (1.17 + 0.16 * carga)) / Math.max(v, 5));
 
+const CAE = 21, SUBE = 7, rp = { h: 0, m: 0 };
+/** Rampas y saltos. `alt` es la altura sobre la pista. Vale igual para los autos de otras personas. Devuelve true si chocó con la espalda de una rampa. */
+export function vertical(c, dt, track) {
+  track.rampa(c.pr, rp);
+  if (!c.aire) {
+    if (rp.h - c.alt > 0.7) return true;
+    if (c.alt > 0.35 && rp.h < c.alt - 0.35) { c.aire = true; c.tAire = 0; c.vy = clamp(c.vf * c.incl, 0, SUBE); } else { c.alt = rp.h; c.incl = rp.m * Math.cos(wrapAng(c.h - c.pr.h)); }
+  }
+  if (c.aire) {
+    c.vy -= CAE * dt; c.alt += c.vy * dt; c.tAire += dt; c.incl = clamp(c.vy / Math.max(12, Math.abs(c.vf)), -0.16, 0.2) * 0.8;
+    if (c.alt <= rp.h) { c.alt = rp.h; c.aire = false; c.caida = Math.max(0, -c.vy); c.salto = c.tAire; c.vy = 0; }
+  }
+  c.y = c.pr.y + c.alt; return false;
+}
+/** Deja el auto quieto sobre el piso (al recolocarlo). */
+export const aterrizar = (c) => { c.alt = c.vy = c.incl = c.caida = c.salto = 0; c.aire = false; };
+
 export function crearAuto(st) {
   return {
     st, x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, yaw: 0, steer: 0, vf: 0, vl: 0, nitro: 0.35, draft: 0,
     nitroOn: false, drift: 0, fuera: false, golpe: 0, carga: 0, impulso: 0, patina: 0, freno: false, throttle: 0,
+    alt: 0, vy: 0, aire: false, tAire: 0, incl: 0, caida: 0, salto: 0,
     pr: { i: 0, f: 0, lat: 0, nx: 0, nz: 0, y: 0, slope: 0, h: 0 }, dist: 0, slope: 0,
   };
 }
@@ -19,7 +37,8 @@ export function paso(c, inp, dt, track, env) {
   let sx = Math.sin(c.h), cz = Math.cos(c.h);
   let vf = c.vx * sx + c.vz * cz, vl = -c.vx * cz + c.vz * sx; // vl + = derecha
   const abs = Math.abs(vf);
-  c.fuera = Math.abs(c.pr.lat) > track.half + 0.4;
+  c.fuera = !c.aire && Math.abs(c.pr.lat) > track.half + 0.4;
+  if (c.aire) return volar(c, inp, dt, track, st);
   const suelo = env.grip * (c.fuera ? st.tierra : 1), mano = inp.mano && abs > 6;
   // reparto de peso: +1 al frenar, 0,55 al soltar el gas; tarda un instante en pasar de un eje a otro
   const cargaObj = vf < 4 ? 0 : inp.freno > 0 ? inp.freno : 0.55 * (1 - inp.gas); c.carga += (cargaObj - c.carga) * Math.min(1, 7 * dt);
@@ -65,8 +84,21 @@ export function paso(c, inp, dt, track, env) {
   let carga = 0.012 + 0.075 * c.draft; if (!c.fuera) carga += 0.17 * c.drift;
   if (!c.nitroOn) c.nitro = Math.min(1, c.nitro + carga * dt);
 
+  mover(c, dt, track);
+}
+
+/** En el aire no hay agarre: el auto conserva su impulso y el volante apenas lo orienta. */
+function volar(c, inp, dt, track, st) {
+  c.steer += clamp(clamp(inp.dir, -1, 1) - c.steer, -9 * dt, 9 * dt); c.yaw += (-c.steer * 0.3 - c.yaw) * Math.min(1, 5 * dt); c.h = wrapAng(c.h + c.yaw * dt); c.throttle = inp.gas; c.freno = false; c.drift = 0; c.carga *= 1 - 3 * dt;
+  const n = c.nitroOn = !!inp.nitro && c.nitro > 0.01 && inp.gas > 0.1; if (n) c.nitro = Math.max(0, c.nitro - dt / st.nitro);
+  const sx = Math.sin(c.h), cz = Math.cos(c.h); let vf = c.vx * sx + c.vz * cz; const vl = -c.vx * cz + c.vz * sx; vf += (n && vf < st.vmax * 1.13 ? 6 : -1.5) * dt; c.vx = vf * sx - vl * cz; c.vz = vf * cz + vl * sx; c.vf = vf; c.vl = vl;
+  mover(c, dt, track);
+}
+
+function mover(c, dt, track) {
   c.x += c.vx * dt; c.z += c.vz * dt;
   ubicar(c, track);
+  if (vertical(c, dt, track)) { const v = Math.hypot(c.vx, c.vz); c.x -= c.vx * dt * 2; c.z -= c.vz * dt * 2; c.vx *= -0.35; c.vz *= -0.35; c.vf *= -0.35; if (v > 2) c.golpe = Math.max(c.golpe, v * 0.6); ubicar(c, track); }
   // muros
   const lim = track.lim - 1, sob = Math.abs(c.pr.lat) - lim;
   if (sob > 0) {
@@ -87,11 +119,12 @@ export function paso(c, inp, dt, track, env) {
 export function ubicar(c, track, global = false) {
   const antes = c.pr.i + c.pr.f; track.proyectar(c.x, c.z, c.pr, global);
   if (!global) { let d = c.pr.i + c.pr.f - antes; if (d > track.n / 2) d -= track.n; if (d < -track.n / 2) d += track.n; c.dist += d * track.ds; }
-  c.y = c.pr.y;
+  c.y = c.pr.y + c.alt;
 }
 
 /** Choque entre autos: cada auto son dos círculos. Devuelve la fuerza del impacto (0 si no hay). */
 export function chocar(a, b) {
+  if (Math.abs(a.alt - b.alt) > 1.1) return 0; // uno pasa por encima del otro
   const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 30) return 0;
   let fuerza = 0; const R = 1.95, off = 1.2;
   for (const p of [off, -off]) for (const q of [off, -off]) {

@@ -12,6 +12,7 @@ Juego de carreras 3D local. **Para jugar: doble clic en `Rebufo.html`** (Edge o 
 | Cámara | C | Y |
 | Mirar atrás | B | LB |
 | Volver a la pista | R | |
+| Micrófono (en línea) | T | |
 | Pausa | Esc | Start |
 
 En celular o tableta se juega en horizontal, con botones en pantalla: flechas a la izquierda; gas, freno, nitro y derrape a la derecha;
@@ -22,6 +23,7 @@ en iPhone hay que girarlo. Si va lento, baja **Nitidez** y quita **Sombras** en 
 
 - Acelera en el último medio segundo antes del «¡Ya!»: salida perfecta. Si aceleras mucho antes, patinas.
 - Pégate al auto de adelante: corres más y cargas nitro. Derrapar también lo carga.
+- Cada pista tiene rampas con flechas amarillas: el salto da nitro, pero en el aire no se puede frenar ni casi girar. Entra derecho.
 - Soltar el gas o frenar carga el eje delantero: el auto cierra más la curva. A alta velocidad el aire da más agarre.
 - En el taller hay diez piezas de cuatro niveles, que cambian el rendimiento, el aspecto o el sonido, y estilos (rines, franjas y neón) que solo cambian el aspecto.
 - La presentación de la parrilla se salta con cualquier tecla o toque; en línea no, porque todos salen a la vez.
@@ -58,4 +60,7 @@ Enlace para jugar y compartir: https://rebufo-carreras.netlify.app (abierto a cu
 El enlace antiguo de GitHub Pages (`index.html` de la raíz) ya no se usa ni se actualiza; no se borra porque puede haber partidas guardadas en ese navegador (Ajustes → Guardar copia / Cargar copia).
 
 Las posiciones viajan directo entre los jugadores (WebRTC) y, si una red no lo permite, por Supabase con menos frecuencia.
+**Voz:** en la sala, «Activar micrófono» (empieza apagado; el navegador pide permiso) y «Oyes a los demás». Funciona también en carrera, y se puede silenciar a una persona. La voz va directo entre jugadores, no pasa por el servidor ni se graba; si una red no permite la conexión directa, esa persona sale «sin voz» aunque sí puede correr.
+Todos deben tener la misma versión: si una sala dice que usa otra, recarguen la página.
+Al cambiar el trazado de las pistas se sube `TRAZADO` (src/data/tracks.js) y `VERSION` (src/online/sala.js): los récords empiezan de cero en una tabla aparte y los anteriores no se borran.
 En línea todos los autos rinden igual. Los tiempos los calcula cada equipo: alguien con conocimientos podría falsear un récord.

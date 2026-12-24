@@ -4,11 +4,11 @@ import { Mandos } from './input.js';
 import { Tactil } from './touch.js';
 import { Hud } from './ui/hud.js';
 import { P as PANT, previa, pausa, resultados } from './ui/menus.js';
-import { PL, etiquetas } from './ui/linea.js';
+import { PL, etiquetas, panelVoz } from './ui/linea.js';
 import { EnLinea } from './online/enlinea.js';
 import { ESPERA_SALIDA } from './online/sala.js';
 import { Carrera, DT } from './core/race.js';
-import { ubicar } from './core/physics.js';
+import { ubicar, aterrizar } from './core/physics.js';
 import * as G from './core/game.js';
 
 const $ = (s) => document.querySelector(s), ui = $('#ui');
@@ -35,7 +35,7 @@ function empezar() {
   setTimeout(() => {
     if (est !== 'carga' || cfg !== este) return; C = new Carrera(cfg); C.espera = cfg.tipo === 'linea'; C.record = cfg.modo === 'contrarreloj' ? p.tiempos[cfg.pista.id] : null; vista.cargar(C, p.fantasmas[cfg.pista.id]); ui.className = 'hud'; document.activeElement?.blur();
     hud = new Hud(ui, C, audio, mandos.conMando ? 'Gatillo derecho para acelerar, A para el nitro, X para derrapar' : tactil.on ? 'Gira con la izquierda, acelera con la derecha' : '<kbd>↑</kbd> acelerar  <kbd>← →</kbd> girar  <kbd>Espacio</kbd> nitro  <kbd>X</kbd> derrapar'); tactil.montar(ui); est = 'carrera'; mandos.activo = true; audio.enCarrera = true; acum = 0; finT = 0; intro = C.espera || sinMovimiento.matches ? 0 : INTRO; if (intro) { hud.presentar(true); audio.sonar('presenta'); }
-    if (C.espera) { hud.mensaje('Esperando a los demás', '', 60); const s = enlinea.sala; if (!s || s.fase === 'sala') return ir('linea'); s.carrera = C; if (s.fase === 'carrera') arrancar(s.inicio); else s.listo(); }
+    if (cfg.tipo === 'linea') panelVoz(ui, enlinea); if (C.espera) { hud.mensaje('Esperando a los demás', '', 60); const s = enlinea.sala; if (!s || s.fase === 'sala') return ir('linea'); s.carrera = C; if (s.fase === 'carrera') arrancar(s.inicio); else s.listo(); }
   }, 60);
 }
 /** En línea: `en` es la hora exacta (reloj propio) en que empieza la cuenta para todos. */
@@ -65,11 +65,12 @@ const A = {
   aj: (k, v) => { p.ajustes[k] = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; aplicar(); guardar(); pintarMenu(); },
   exportar: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p)], { type: 'application/json' })); a.download = 'rebufo-partida.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   importar: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = async () => { const t = await i.files[0].text(); let ok = false; try { const d = JSON.parse(t); ok = d.v === 1 && typeof d.creditos === 'number' && !!d.autos; } catch { /* archivo ajeno */ } if (!ok) return alert('Ese archivo no es una copia de Rebufo.'); p = G.cargar(t); if (p0()) p.dueno = p0(); aplicar(); guardar(); ir('ajustes'); }; i.click(); },
+  mic: () => enlinea.voz?.alternar(), oirVoz: () => { const v = enlinea.voz; if (!v) return; p.ajustes.voces = !v.escuchar; guardar(); v.oir(!v.escuchar); }, callarA: (id) => enlinea.voz?.callar(id),
   modoCuenta: (m) => { enlinea.modo = m; enlinea.error = ''; pintarMenu(); }, entrar: () => enlinea.entrar(u.f), crearCuenta: () => enlinea.crear(u.f), cerrarSesion: () => enlinea.cerrarSesion(), partida: (q) => enlinea.elegir(q === 'nube'),
   crearSala: () => enlinea.abrir(), unirse: (c) => enlinea.abrir(c || u.f.codigo || '?'), salirSala: () => enlinea.salirSala(), empezarSala: () => enlinea.sala?.empezar(), cfgSala: (k, v) => enlinea.sala?.configurar({ [k]: k === 'pista' ? v : +v }), verRec: (k) => { u.rec = k; enlinea.verRecords(k); pintarMenu(); },
   borrar: () => seguro('borrar', () => { p = G.nuevaPartida(); { const d = p0(); u = { l: enlinea }; if (d) p.dueno = d; } aplicar(); guardar(); ir('inicio'); }),
 };
-ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; audio.iniciar(); audio.sonar('clic'); const [k, ...r] = b.dataset.a.split(':'); A[k]?.(...r); });
+ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; audio.iniciar(); if (est !== 'carrera') audio.sonar('clic'); else if (b.closest('.voz')) b.blur(); enlinea.voz?.despertar(); const [k, ...r] = b.dataset.a.split(':'); A[k]?.(...r); });
 const p0 = () => enlinea?.yo?.id;
 ui.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.f) (e.target.dataset.f === 'codigo' ? A.unirse : enlinea.modo === 'crear' ? A.crearCuenta : A.entrar)(); });
 ui.addEventListener('input', (e) => { if (e.target.dataset.f) (u.f ||= {})[e.target.dataset.f] = e.target.value; const k = e.target.dataset.c, v = e.target.value; if (k === 'volumen') { audio.iniciar(); p.ajustes.volumen = +v; audio.volumen(+v); } });
@@ -85,13 +86,13 @@ function mover(d) {
 const atras = () => { if (est === 'pausa') seguir(); else if (est === 'previa') ui.querySelector('[data-a^="ir:"]').click(); else if (est === 'menu' && pant === 'sala') enlinea.salirSala(); else if (est === 'menu' && pant !== 'inicio') ir(pant === 'records' ? 'linea' : 'inicio'); };
 addEventListener('keydown', (e) => { if (['carrera', 'carga'].includes(est) || e.target.matches?.('input')) return; const d = { ArrowUp: 'arriba', ArrowDown: 'abajo', ArrowLeft: 'izq', ArrowRight: 'der' }[e.code]; if (d) { e.preventDefault(); mover(d); } });
 mandos.al = (a) => {
-  if (a === 'foco') return pausar(); if (est === 'carrera') { if (a === 'pausa') { if (C.quieto) seguir(); else pausar(); } if (a === 'camara') { vista.modo = p.ajustes.camara = (vista.modo + 1) % 3; vista.camInit = false; guardar(); } if (a === 'volver') recolocar(); return; }
+  if (a === 'foco') return enlinea.voz?.pidiendo ? undefined : pausar(); if (a === 'mic') { if (enlinea.voz?.puede && !document.activeElement?.matches?.('input')) A.mic(); return; } if (est === 'carrera') { if (a === 'pausa') { if (C.quieto) seguir(); else pausar(); } if (a === 'camara') { vista.modo = p.ajustes.camara = (vista.modo + 1) % 3; vista.camInit = false; guardar(); } if (a === 'volver') recolocar(); return; }
   if (a === 'pausa' || a === 'atras') return atras(); if (a === 'aceptar') { audio.iniciar(); return document.activeElement?.click?.(); } if (['arriba', 'abajo', 'izq', 'der'].includes(a)) mover(a);
 };
-function recolocar() { const J = C.jugador; if (C.fase !== 'carrera' || J.fin != null) return; const s = J.pr.i, t = C.track; Object.assign(J, { x: t.x[s], z: t.z[s], h: t.h[s], vx: t.tx[s] * 6, vz: t.tz[s] * 6, yaw: 0 }); ubicar(J, t); vista.camInit = false; }
+function recolocar() { const J = C.jugador; if (C.fase !== 'carrera' || J.fin != null) return; const s = J.pr.i, t = C.track; Object.assign(J, { x: t.x[s], z: t.z[s], h: t.h[s], vx: t.tx[s] * 6, vz: t.tz[s] * 6, yaw: 0 }); aterrizar(J); ubicar(J, t); vista.camInit = false; }
 
 function eventos() {
-  for (const e of C.eventos) { hud.evento(e); if (e.t === 'salida') vista.salida(); if (e.t === 'golpe') { if (e.fuerza > 2) { audio.golpe(e.fuerza); vista.chispas(e.fuerza); } } else if (e.t === 'final') { if (cfg.modo !== 'contrarreloj' && e.puesto === 1) audio.sonar('trofeo'); else audio.sonar('vuelta'); } else audio.sonar({ conteo: 'conteo', salida: 'salida', salidaPerfecta: 'adelanto', patina: 'mal', adelanto: 'adelanto', vuelta: 'vuelta', eliminado: 'eliminado' }[e.t]); }
+  for (const e of C.eventos) { hud.evento(e); if (e.t === 'salida') vista.salida(); if (e.t === 'salto') audio.golpe(4 + e.tiempo * 5); if (e.t === 'golpe') { if (e.fuerza > 2) { audio.golpe(e.fuerza); vista.chispas(e.fuerza); } } else if (e.t === 'final') { if (cfg.modo !== 'contrarreloj' && e.puesto === 1) audio.sonar('trofeo'); else audio.sonar('vuelta'); } else audio.sonar({ conteo: 'conteo', salida: 'salida', salidaPerfecta: 'adelanto', patina: 'mal', adelanto: 'adelanto', vuelta: 'vuelta', eliminado: 'eliminado' }[e.t]); }
   C.eventos.length = 0;
 }
 /** Un cuadro del juego. Separado del reloj para poder probarlo paso a paso. */
@@ -102,10 +103,10 @@ function cuadro(dt) {
   if (C.espera) { const falta = C.inicio == null ? null : (C.inicio - Date.now()) / 1000; if (falta == null || falta > 0) return presentacion(dt, v, falta == null ? null : Math.max(0, 1 - falta / (ESPERA_SALIDA / 1000))); C.espera = false; acum = -falta - dt; hud.presentar(false); }
   if (intro > 0) { intro -= dt; if (intro > 0) return presentacion(dt, v, 1 - intro / INTRO); hud.presentar(false); }
   const linea = cfg.tipo === 'linea', tope = linea ? 7200 : 6; if (!C.espera) acum += dt; let k = 0; while (acum >= DT && k++ < tope) { vista.previo(); C.step(C.quieto ? QUIETO : juego.piloto || v); acum -= DT; } if (k >= tope) acum = 0; if (linea) dt = Math.min(dt, .1); eventos();
-  const J = C.jugador; audio.carrera(J, C.autos, J.st.vmax, cfg.lluvia); hud.act(dt); vista.pintar(acum / DT, dt, { mirarAtras: mandos.atras, orbita: C.final }); if (linea) { if (!C.espera) enlinea.sala?.emitir(J); etiquetas(ui, C, vista); if (C.final) { finT += dt; if (finT > 4 && hud.msgT < 1) hud.mensaje('Esperando a los demás', '', 5); if (finT > 3.6 && (finT > 60 || C.autos.every((a) => a.fin != null || a.elim))) terminar(); } return; }
+  const J = C.jugador; audio.carrera(J, C.autos, J.st.vmax, cfg.lluvia); hud.act(dt); vista.pintar(acum / DT, dt, { mirarAtras: mandos.atras, orbita: C.final }); if (linea) { if (!C.espera) enlinea.sala?.emitir(J); etiquetas(ui, C, vista, enlinea.voz); if (C.final) { finT += dt; if (finT > 4 && hud.msgT < 1) hud.mensaje('Esperando a los demás', '', 5); if (finT > 3.6 && (finT > 60 || C.autos.every((a) => a.fin != null || a.elim))) terminar(); } return; }
   if (C.final && (finT += dt) > 3.6) terminar();
 }
 const juego = (window.rebufo = { cuadro, get C() { return C; }, get p() { return p; }, vista, piloto: null, get est() { return est; }, auto: true });
 function bucle(t) { const dt = Math.min(est === 'carrera' && cfg.tipo === 'linea' ? 120 : .1, (t - ult) / 1000 || 0); ult = t; if (juego.auto) cuadro(dt); requestAnimationFrame(bucle); }
-enlinea = u.l = new EnLinea({ partida: () => p, guardar, reemplazar: (d) => { p = G.cargar(JSON.stringify(d)); aplicar(); guardar(); }, pintar: (q) => { if (est === 'menu' && (q ? pant === q : pant !== 'ajustes')) pintarMenu(); }, ir, pantalla: () => (est === 'menu' ? pant : ''), cargar: (c) => { cfg = c; mandos.activo = false; empezar(); }, arrancar });
+enlinea = u.l = new EnLinea({ partida: () => p, guardar, reemplazar: (d) => { p = G.cargar(JSON.stringify(d)); aplicar(); guardar(); }, pintar: (q) => { if (est === 'menu' && (q ? pant === q : pant !== 'ajustes')) pintarMenu(); }, ir, alVoz: () => { const v = enlinea.voz, corre = ['carrera', 'carga'].includes(est) && cfg?.tipo === 'linea'; audio.bajar(!!v?.hablan.size); if (corre && hud) { panelVoz(ui, enlinea); if (v?.error) { hud.mensaje('Micrófono', v.error, 4); v.error = ''; } } else if (est === 'menu' && pant === 'sala') ui.querySelectorAll('.mv[data-a]').forEach((b) => b.classList.toggle('habla', !!v?.hablan.has(b.dataset.a.slice(8)))); }, pantalla: () => (est === 'menu' ? pant : ''), cargar: (c) => { cfg = c; mandos.activo = false; empezar(); }, arrancar });
 juego.enlinea = enlinea; aplicar(); ir('inicio'); requestAnimationFrame(bucle);

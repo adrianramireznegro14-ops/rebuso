@@ -1,5 +1,5 @@
 import { Track, clamp, wrapAng } from './track.js';
-import { crearAuto, paso, ubicar, chocar } from './physics.js';
+import { crearAuto, paso, ubicar, chocar, vertical, aterrizar } from './physics.js';
 import { Piloto } from './ai.js';
 
 export const DT = 1 / 60;
@@ -24,7 +24,7 @@ export class Carrera {
       Object.assign(c, { x: p.x, z: p.z, h: p.h, y: p.y, info: e, idx: i, vuelta: 0, tVuelta: 0, tiempos: [], fin: null, puesto: i + 1, salio: i + 1, reaccion: 0.05 + this.rng() * 0.3, oculto: false });
       ubicar(c, this.track, true); c.dist = s;
       c.ia = new Piloto(this.track, e.stats, this.env, e.jugador ? 0.8 : e.hab, this.rng);
-      c.est = { golpes: 0, rebufo: 0, derrape: 0, fuera: 0, vmax: 0, adelantos: 0, salidaPerfecta: false };
+      c.est = { golpes: 0, rebufo: 0, derrape: 0, fuera: 0, vmax: 0, adelantos: 0, saltos: 0, salidaPerfecta: false };
       return c;
     });
     this.jugador = this.autos.find((c) => c.info.jugador) || null; this.orden = this.autos.slice(); this.meta = this.vueltas * this.track.L;
@@ -56,6 +56,7 @@ export class Carrera {
       }
       const nitroAntes = c.nitroOn; paso(c, inp, dt, this.track, this.env);
       if (c === J && c.nitroOn && !nitroAntes) this.ev('nitro');
+      if (c.salto) { const t = c.salto; c.salto = 0; if (t > .3 && c.fin == null) { const extra = Math.min(.2, t * .22); c.nitro = Math.min(1, c.nitro + extra); c.est.saltos++; if (c === J) this.ev('salto', { tiempo: t, extra }); } }
       if (c.golpe) { if (c.fin == null && c.golpe > 3) c.est.golpes++; if (c === J) this.ev('golpe', { fuerza: c.golpe }); c.golpe = 0; }
       if (c.fin == null) {
         const e = c.est; if (c.draft > 0.3) e.rebufo += dt; if (c.drift > 0) e.derrape += dt; if (c.fuera) e.fuera += dt; if (c.vf > e.vmax) e.vmax = c.vf;
@@ -76,7 +77,7 @@ export class Carrera {
     const r = c.red; if (!r) return; r.edad += dt; const vivo = r.edad < 1 ? 1 : 0, e = Math.min(r.edad, 1), k = 1 - Math.exp(-9 * dt); c.vx = r.vx * vivo; c.vz = r.vz * vivo; c.yaw = r.yaw * vivo; c.x += c.vx * dt; c.z += c.vz * dt; c.h += c.yaw * dt;
     const ex = r.x + r.vx * e - c.x, ez = r.z + r.vz * e - c.z, salto = ex * ex + ez * ez > 625; c.x += ex * (salto ? 1 : k); c.z += ez * (salto ? 1 : k); c.h = wrapAng(c.h + wrapAng(r.h + r.yaw * e - c.h) * (salto ? 1 : k));
     const s = Math.sin(c.h), q = Math.cos(c.h); c.vf = c.vx * s + c.vz * q; c.vl = -c.vx * q + c.vz * s; c.steer = r.steer; c.throttle = r.gas; c.freno = r.freno; c.nitroOn = r.nitro && !!vivo; c.fuera = Math.abs(c.pr.lat) > this.track.half + 0.4; c.drift = c.vf > 12 && Math.abs(Math.atan2(c.vl, c.vf)) > 0.13 ? 0.6 : 0;
-    ubicar(c, this.track, salto); c.dist = r.dist + c.vf * e; c.vuelta = r.vuelta; c.tiempos = r.tiempos; c.fin = r.fin;
+    if (salto) aterrizar(c); ubicar(c, this.track, salto); if (vertical(c, dt, this.track)) aterrizar(c); c.salto = 0; if (c.aire) c.fuera = false; c.dist = r.dist + c.vf * e; c.vuelta = r.vuelta; c.tiempos = r.tiempos; c.fin = r.fin;
   }
 
   _ritmo(c) {

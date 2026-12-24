@@ -6,7 +6,7 @@ export class Mandos {
     addEventListener('keydown', (e) => {
       if (e.target.matches?.('input[type=text],input[type=number],input[type=email],input[type=password]')) return;
       if (this.activo && /^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.k.add(e.code); this.conMando = false;
-      const a = { Escape: 'pausa', KeyP: 'pausa', KeyC: 'camara', KeyR: 'volver' }[e.code]; if (a) this.al(a, e);
+      const a = { Escape: 'pausa', KeyP: 'pausa', KeyC: 'camara', KeyR: 'volver', KeyT: 'mic' }[e.code]; if (a) this.al(a, e);
     });
     addEventListener('keyup', (e) => this.k.delete(e.code)); addEventListener('blur', () => { this.k.clear(); this.al('foco'); });
   }

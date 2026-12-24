@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Sala, ficha, limpiarCfg, aplicar, MAX } from '../src/online/sala.js';
+import { Sala, ficha, limpiarCfg, aplicar, MAX, VERSION } from '../src/online/sala.js';
 import { Carrera, DT } from '../src/core/race.js'; import { Piloto } from '../src/core/ai.js';
 function red() {
   const S = new Map(); let reloj = 0; const cola = []; const aviso = () => { const l = [...S.values()].filter((c) => c.f).map((c) => structuredClone(c.f)); for (const c of [...S.values()]) c.alPresencia(l); };
@@ -28,7 +28,7 @@ test('los datos ajenos se limpian', () => {
 });
 test('el invitado espera si la primera lista llega vacía', () => {
   const crear = () => { const c = { enviar() {}, salir() {}, presenciar: (f) => { c.f = f; } }; return [c, new Sala({ canal: c, codigo: 'ABCDE', crear: false, yo: { id: 'b', nombre: 'B', num: 5, color: '#112233', carId: 'chispa' } })]; };
-  const [c, s] = crear(); c.alPresencia([], true); assert.equal(s.cerrada, false); assert.equal(s.dentro, false); c.alPresencia([{ id: 'a', desde: 0 }], true); assert.ok(s.dentro); assert.equal(c.f.desde, 1);
+  const [c, s] = crear(); c.alPresencia([], true); assert.equal(s.cerrada, false); assert.equal(s.dentro, false); c.alPresencia([{ id: 'a', desde: 0, v: VERSION }], true); assert.ok(s.dentro); assert.equal(c.f.desde, 1);
   const [d, z] = crear(); let err; z.al = (t, m) => { if (t === 'error') err = m; }; d.alPresencia([], true); d.alPresencia([], false); assert.match(err, /No existe/);
 });
 test('todos salen en el mismo instante aunque sus relojes no coincidan', () => {

@@ -24,7 +24,7 @@ export class Hud {
     if (e.t === 'conteo') this._luces(4 - e.n); if (e.t === 'salida') { this._luces(3, true); this.finLuces = 1.1; }
     const m = (...a) => this.mensaje(...a);
     if (e.t === 'conteo') m(String(e.n), e.n === 1 ? '' : 'Acelera justo antes de la salida', 1, 'cuenta'); if (e.t === 'salida') { m('¡Ya!', '', .9, 'cuenta am'); this.quitar = 4; } if (e.t === 'salidaPerfecta') m('Salida perfecta', '', 1.6, 'am'); if (e.t === 'patina') m('Aceleraste muy pronto', 'Las llantas patinan', 1.6);
-    if (e.t === 'vuelta') m(e.ultima ? 'Última vuelta' : e.mejor ? 'Tu mejor vuelta' : 'Vuelta', tiempo(e.tiempo), 2.4, e.mejor ? 'am' : ''); if (e.t === 'eliminado' && !e.jugador) m(e.nombre, 'Eliminado', 2);
+    if (e.t === 'vuelta') m(e.ultima ? 'Última vuelta' : e.mejor ? 'Tu mejor vuelta' : 'Vuelta', tiempo(e.tiempo), 2.4, e.mejor ? 'am' : ''); if (e.t === 'salto') m(`Salto de ${e.tiempo.toFixed(1).replace('.', ',')} s`, 'Ganas nitro', 1.3, 'am'); if (e.t === 'eliminado' && !e.jugador) m(e.nombre, 'Eliminado', 2);
     if (e.t === 'final') { const c = this.c; m(c.modo === 'contrarreloj' ? 'Sesión terminada' : c.jugador.elim ? 'Eliminado' : e.puesto === 1 ? '¡Victoria!' : `${e.puesto}.º puesto`, '', 9, e.puesto === 1 ? 'am' : ''); }
   }
   act(dt) {

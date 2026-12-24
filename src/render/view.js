@@ -4,7 +4,7 @@ import { crearModelo, liberarModelo } from './carmodel.js';
 import { carById } from '../data/cars.js';
 import { wrapAng, clamp } from '../core/track.js';
 
-const MAXP = 700, MAXM = 900;
+const MAXP = 700, MAXM = 900, sinMov = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export class Vista {
   constructor(canvas) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -38,7 +38,7 @@ export class Vista {
     this._limpiar(); this.tipo = 'carrera'; this.c = carrera; const s = this.esc, m = (this.mundo = crearMundo(carrera.track, carrera.cfg.lluvia)); s.fog = m.niebla; s.background = m.niebla.color;
     { const e = new THREE.Scene(), q = m.cupula.clone(); e.add(q); s.environment = this._ambiente(e); s.environmentIntensity = m.noche ? 1.2 : .55; }
     s.add(m.grupo); const L = m.luz; L.castShadow = this.sombras; L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 320 }); L.shadow.bias = -.0004; L.shadow.normalBias = .05;
-    this.modelos = carrera.autos.map((a) => { const g = crearModelo(carById(a.info.carId).forma, a.info.color, a.info.num, a.info); g.userData.faros.emissiveIntensity = m.noche ? 4 : 1.2; s.add(g); a.pv = { x: a.x, z: a.z, h: a.h, y: a.y, sl: a.pr.slope }; g.userData.roll = g.userData.pitch = 0; return g; });
+    this.modelos = carrera.autos.map((a) => { const g = crearModelo(carById(a.info.carId).forma, a.info.color, a.info.num, a.info); g.userData.faros.emissiveIntensity = m.noche ? 4 : 1.2; s.add(g); a.pv = { x: a.x, z: a.z, h: a.h, y: a.y, alt: a.alt, sl: a.pr.slope }; Object.assign(g.userData, { roll: 0, pitch: 0, alza: 0, vr: 0, vp: 0, va: 0, incl: 0, al: 0, vfa: a.vf, fase: Math.random() * 9 }); return g; });
     this.fantDatos = fantasma; if (carrera.modo === 'contrarreloj') { this.fant = crearModelo(carById(carrera.jugador.info.carId).forma, '#ffffff', ''); this.fant.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.material.transparent = true; o.material.opacity = .22; o.material.depthWrite = false; } }); this.fant.visible = false; s.add(this.fant); }
     if (m.noche || carrera.cfg.lluvia) { const f = (this.foco = new THREE.SpotLight('#fff0d0', m.noche ? 900 : 260, 90, .5, .7, 1.7)); s.add(f, f.target); } else this.foco = null;
     if (m.noche) { this.calle = new THREE.PointLight('#ffd6a0', 260, 34, 1.6); s.add(this.calle); } else this.calle = null;
@@ -59,30 +59,48 @@ export class Vista {
   _lluvia(on) { this.ll = null; if (!on) return; const N = 1500, a = new Float32Array(N * 6); this.llp = Array.from({ length: N }, () => [Math.random() * 50 - 25, Math.random() * 22, Math.random() * 50 - 25]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); this.ll = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#c9d6e2', transparent: true, opacity: .38 })); this.ll.frustumCulled = false; this.esc.add(this.ll); }
 
   /** Guarda la posición previa a cada paso de física para interpolar. */
-  previo() { for (const a of this.c.autos) { const v = a.pv; v.x = a.x; v.z = a.z; v.h = a.h; v.y = a.y; } }
+  previo() { for (const a of this.c.autos) { const v = a.pv; v.x = a.x; v.z = a.z; v.h = a.h; v.y = a.y; v.alt = a.alt; } }
+  /** Suspensión: el cuerpo es una masa sobre resortes; cada rueda copia el piso por su cuenta. */
+  _suspension(a, u, dt, alt) {
+    const v = Math.abs(a.vf), t = this.t, dv = dt > 0 ? (a.vf - u.vfa) / dt : 0; u.vfa = a.vf; u.al += (clamp(dv, -40, 25) - u.al) * Math.min(1, dt * 10);
+    const objR = a.aire ? 0 : clamp(a.yaw * a.vf * .0042 + a.vl * .004, -.12, .12), objP = a.aire ? 0 : clamp(-u.al * .0021, -.05, .065) - (a.nitroOn ? .02 : 0), objA = a.aire ? .07 : -Math.min(.025, v * v * 6e-6);
+    if (a.caida > 0) { u.va -= Math.min(2.6, a.caida * .3); u.vp += Math.min(.5, a.caida * .05); if (this.c.jugador === a) this.sacudida = Math.min(1, this.sacudida + a.caida * .07); this._golpePiso = a; a.caida = 0; }
+    for (let q = Math.min(dt, .1); q > 0; q -= 1 / 120) { const h = Math.min(q, 1 / 120); u.vr += ((objR - u.roll) * 95 - u.vr * 11) * h; u.roll += u.vr * h; u.vp += ((objP - u.pitch) * 110 - u.vp * 11) * h; u.pitch += u.vp * h; u.va += ((objA - u.alza) * 190 - u.va * 13) * h; u.alza = clamp(u.alza + u.va * h, -.11, .13); }
+    const ralenti = v < 3 ? Math.sin(t * 60 + u.fase) * .0025 * (1 + 2 * a.throttle) : 0, piso = a.aire ? 0 : a.fuera ? Math.min(.05, v * .0022) : Math.min(.007, v * .00014);
+    u.cuerpo.rotation.set(u.pitch, 0, u.roll); u.cuerpo.position.y = -u.baja + u.alza + ralenti + Math.sin(t * 31 + u.fase) * piso * .4;
+    const bloqueo = a.freno && v > 8 && Math.abs(a.vl) > 3; u.giro += ((bloqueo ? .15 : 1) * a.vf * dt) / u.radio; u.patina = (u.patina || 0) + (a.patina > 0 || (a.humo > 0 && v < 14) ? 46 * dt : 0);
+    u.ruedas.forEach((r, k) => {
+      const obj = a.aire ? -.09 : Math.sin(t * (17 + k * 2.3) + k * 1.9 + u.fase) * piso + Math.sin(a.dist * 1.7 + k * 2.1) * piso * .7; r.alto += (obj - r.alto) * Math.min(1, dt * (a.aire ? 9 : 30)); r.piv.position.y = r.y0 + Math.max(a.aire ? -.1 : -.01, r.alto);
+      r.r.rotation.x = u.giro + (r.del ? 0 : u.patina); r.piv.rotation.z = -r.lado * (.015 + clamp(-u.alza, 0, .1) * .5) + (r.del ? u.roll * .35 : 0); r.b.visible = u.borron.opacity > .02;
+      // la rueda de adentro gira un poco más; al derrapar se ve el contravolante
+      if (r.del) { const g = -a.steer * (.5 - Math.min(.24, v * .0045)) + clamp(a.vf > 8 ? Math.atan2(a.vl, a.vf) * -.8 : 0, -.4, .4); r.piv.rotation.y = g * (1 + (Math.sign(g) === r.lado ? .14 : -.06)); }
+    });
+    u.borron.opacity = clamp((v - 20) / 30, 0, .62);
+    u.sombra.position.y = .03 - alt; u.sombra.scale.setScalar(1 + alt * .1); u.sombra.material.opacity = 1 / (1 + alt * .55); if (u.neon) { u.neon.userData.malla.position.y = .045 - alt; u.neon.opacity = .7 / (1 + alt * .5); }
+    const noche = this.mundo.noche || this.c.cfg.lluvia; u.haloP.opacity = a.freno ? .85 : noche ? .32 : 0; u.haloF.opacity = this.mundo.noche ? .7 : noche ? .4 : 0; u.brillos.forEach((s, k) => { s.visible = (k % 2 ? u.haloP : u.haloF).opacity > 0; });
+  }
   pintar(alfa, dt, { mirarAtras = false, orbita = false, intro = null } = {}) {
     this.t += dt; const C = this.c, J = C.jugador; let jx, jy, jz, jh;
     C.autos.forEach((a, i) => {
       const g = this.modelos[i], u = g.userData; g.visible = !a.oculto; if (a.oculto) return; const v = a.pv, x = v.x + (a.x - v.x) * alfa, z = v.z + (a.z - v.z) * alfa, y = v.y + (a.y - v.y) * alfa, h = v.h + wrapAng(a.h - v.h) * alfa;
-      const cos = Math.cos(wrapAng(a.h - a.pr.h)), k = Math.min(1, dt * 9); v.sl += (a.pr.slope * cos - v.sl) * k; g.position.set(x, y, z); g.rotation.set(-Math.atan(v.sl), h, 0, 'YXZ');
-      const lat = clamp(a.yaw * a.vf * .003, -.085, .085), pit = a.freno ? .025 : -.012 * a.throttle - (a.nitroOn ? .02 : 0); u.roll += (lat - u.roll) * k; u.pitch += (pit - u.pitch) * k; u.cuerpo.rotation.set(u.pitch, 0, u.roll); u.cuerpo.position.y = -u.baja + (a.vf > 5 ? Math.sin(this.t * 38 + i) * (a.fuera ? .022 : .003) : 0);
-      u.giro += (a.vf * dt) / u.radio; for (const r of u.ruedas) { r.r.rotation.x = u.giro; if (r.del) r.piv.rotation.y = -a.steer * .5; }
+      const cos = Math.cos(wrapAng(a.h - a.pr.h)), k = Math.min(1, dt * 9); v.sl += (a.pr.slope * cos - v.sl) * k; const alt = v.alt + (a.alt - v.alt) * alfa; u.incl += (a.incl - u.incl) * Math.min(1, dt * (a.aire ? 7 : 20)); g.position.set(x, y, z); g.rotation.set(-Math.atan(v.sl + u.incl), h, 0, 'YXZ');
+      this._suspension(a, u, dt, alt);
       u.pilotos.emissiveIntensity = a.freno ? 4 : C.cfg.lluvia || this.mundo.noche ? 1.3 : .4;
       for (const f of u.fuego) { f.visible = a.nitroOn; if (a.nitroOn) { const s = .7 + Math.random() * .7; f.scale.set(1, s, 1); } }
       if (a === J) { jx = x; jy = y; jz = z; jh = h; }
       // humo, polvo y marcas
       if (a.humo > 0) a.humo -= dt;
-      const desl = a.drift > .1 || (a.freno && a.vf > 14 && a.freno && Math.abs(a.vl) > 1) || a.patina > 0 || a.humo > 0, atr = u.ruedas.slice(2), cer = !J || (a.x - this.cam.position.x) ** 2 + (a.z - this.cam.position.z) ** 2 < 14000;
-      if (cer && dt > 0) atr.forEach((r, w) => { const p = r.piv.position, wx = x + Math.cos(h) * p.x + Math.sin(h) * p.z, wz = z - Math.sin(h) * p.x + Math.cos(h) * p.z; this._marca(i * 2 + w, wx, y, wz, h, desl && !a.fuera);
+      const toca = this._golpePiso === a; if (toca) this._golpePiso = null; const desl = a.drift > .1 || (a.freno && a.vf > 14 && a.freno && Math.abs(a.vl) > 1) || a.patina > 0 || a.humo > 0, atr = u.ruedas.slice(2), cer = !J || (a.x - this.cam.position.x) ** 2 + (a.z - this.cam.position.z) ** 2 < 14000;
+      if (cer && dt > 0) atr.forEach((r, w) => { const p = r.piv.position, wx = x + Math.cos(h) * p.x + Math.sin(h) * p.z, wz = z - Math.sin(h) * p.x + Math.cos(h) * p.z; this._marca(i * 2 + w, wx, y, wz, h, (desl || toca) && !a.fuera && !a.aire); if (toca) for (let q = 0; q < 5; q++) this.emitir(wx, y + .15, wz, a.vx * .2 + (Math.random() - .5) * 5, .9, a.vz * .2 + (Math.random() - .5) * 5, this.polvo(), .4, .8, 3.4, .8); if (a.aire) return;
         if (desl && !a.fuera && Math.random() < dt * (a.humo > 0 ? 22 : 45)) this.emitir(wx, y + .2, wz, a.vx * .15, .7, a.vz * .15, [.85, .86, .88], (a.humo > 0 ? .16 : .3) + .2 * a.drift, .9, 3.2, .9); else if (a.fuera && a.vf > 8 && Math.random() < dt * 40) this.emitir(wx, y + .2, wz, a.vx * .1, 1.2, a.vz * .1, this.polvo(), .38, .8, 3, .9); else if (C.cfg.lluvia && a.vf > 15 && Math.random() < dt * 30) this.emitir(wx, y + .2, wz, a.vx * .3, 1.4, a.vz * .3, [.78, .83, .88], .2, .7, 3.4, .6); });
     });
     const p = this.p; for (let i = 0; i < MAXP; i++) if (p.vida[i] > 0) { p.vida[i] -= dt; const f = Math.max(0, p.vida[i] / p.dur[i]); p.col[i * 4 + 3] = p.a0[i] * f; p.tam[i] += p.cre[i] * dt; for (let k = 0; k < 3; k++) p.pos[i * 3 + k] += p.vel[i * 3 + k] * dt; } for (const k of ['position', 'color', 'tam']) this.pm.geometry.attributes[k].needsUpdate = true; this.pm.material.uniforms.e.value = this.r.domElement.height / (2 * Math.tan((this.cam.fov * Math.PI) / 360));
     if (this.fant) { const d = this.fantDatos, q = J.tVuelta * 10, k = Math.floor(q); if (d && J.vuelta > 0 && J.fin == null && k + 1 < d.length) { const a = d[k], b = d[k + 1], f = q - k, G = this.fant; G.visible = Math.hypot(a[0] - jx, a[1] - jz) > 5; const gx = a[0] + (b[0] - a[0]) * f, gz = a[1] + (b[1] - a[1]) * f; this.pf ||= { i: 0 }; C.track.proyectar(gx, gz, this.pf, true); G.position.set(gx, this.pf.y, gz); G.rotation.y = a[2] + wrapAng(b[2] - a[2]) * f; } else this.fant.visible = false; }
 
     // cámara
-    const cam = this.cam; cam.clearViewOffset(); const vel = Math.max(0, J.vf), S = Math.sin, K = Math.cos; let fov = 60 + Math.min(20, vel * .2) + (J.nitroOn ? 8 : 0);
+    const cam = this.cam; cam.clearViewOffset(); const vel = Math.max(0, J.vf), S = Math.sin, K = Math.cos; let fov = 60 + Math.min(20, vel * .2) + (J.nitroOn ? 8 : 0) + (J.aire ? 5 : 0);
     if (!this.camInit) { this.camH = jh; this.camF = fov; this.camY = jy; this.camInit = true; this.camD = 7.2; }
-    const dirV = vel > 6 ? Math.atan2(J.vx, J.vz) : jh, obj = jh + wrapAng(dirV - jh) * .45; this.camH += wrapAng(obj - this.camH) * Math.min(1, dt * 7); this.camF += (fov - this.camF) * Math.min(1, dt * 4); this.camY += (jy - this.camY) * Math.min(1, dt * 14); this.camD += (7 + (J.nitroOn ? 1.1 : 0) - vel * .006 - this.camD) * Math.min(1, dt * 3); this.sacudida = Math.max(0, this.sacudida - dt * 2.2);
+    const dirV = vel > 6 ? Math.atan2(J.vx, J.vz) : jh, obj = jh + wrapAng(dirV - jh) * .45; this.camH += wrapAng(obj - this.camH) * Math.min(1, dt * 7); this.camF += (fov - this.camF) * Math.min(1, dt * 4); this.camY += (jy - this.camY) * Math.min(1, dt * (J.aire ? 8 : 14)); this.camD += (7 + (J.nitroOn ? 1.1 : 0) - vel * .006 - this.camD) * Math.min(1, dt * 3); this.sacudida = Math.max(0, this.sacudida - dt * 2.2);
     const q = this.sacudida * .16 + (J.nitroOn ? .015 : 0) + (J.fuera ? vel * .0006 : 0), rx = (Math.random() - .5) * q, ry = (Math.random() - .5) * q;
     if (typeof intro === 'number') { // presentación: recorre la parrilla y termina justo detrás de tu auto
       const E = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, T = C.track, k = intro;
@@ -91,7 +109,7 @@ export class Vista {
       this.camH = jh; this.camY = jy; this.camD = 7;
     } else if (orbita || intro) { const a = this.t * .35; cam.position.set(jx + S(a) * 8, jy + 2.6, jz + K(a) * 8); cam.lookAt(jx, jy + .8, jz); this.camF = 50; }
     else if (this.modo === 2) { const h = mirarAtras ? jh + Math.PI : jh; cam.position.set(jx + S(jh) * .5 + rx, jy + 1.32 + ry, jz + K(jh) * .5); cam.lookAt(jx + S(h) * 20, jy + 1 + 20 * J.pv.sl * (mirarAtras ? -1 : 1), jz + K(h) * 20); this.camF += 6 * dt; }
-    else { const lejos = this.modo === 1 ? 1.45 : 1, h = this.camH + (mirarAtras ? Math.PI : 0), d = this.camD * lejos; cam.position.set(jx - S(h) * d + rx, this.camY + 2.45 * lejos + ry - J.pv.sl * d * .7 * (mirarAtras ? -1 : 1), jz - K(h) * d); cam.lookAt(jx + S(h) * 6, this.camY + 1.05 + J.pv.sl * 6 * (mirarAtras ? -1 : 1), jz + K(h) * 6); }
+    else { const lejos = this.modo === 1 ? 1.45 : 1, h = this.camH + (mirarAtras ? Math.PI : 0), d = this.camD * lejos; cam.position.set(jx - S(h) * d + rx, this.camY + 2.45 * lejos + ry - J.pv.sl * d * .7 * (mirarAtras ? -1 : 1), jz - K(h) * d); cam.lookAt(jx + S(h) * 6, this.camY + 1.05 + J.pv.sl * 6 * (mirarAtras ? -1 : 1), jz + K(h) * 6); if (!sinMov) { this.camR = (this.camR || 0) + (clamp(J.yaw * vel * .0011, -.035, .035) - (this.camR || 0)) * Math.min(1, dt * 4); cam.rotateZ(mirarAtras ? 0 : -this.camR); } }
     this.modelos[C.autos.indexOf(J)].visible = !(this.modo === 2 && !orbita && intro == null); cam.fov = this.camF; cam.updateProjectionMatrix();
     const L = this.mundo.luz; L.castShadow = this.sombras; const tx = jx + S(jh) * 26, tz = jz + K(jh) * 26, g = 110 / 2048 * 8; L.target.position.set(Math.round(tx / g) * g, jy, Math.round(tz / g) * g); L.position.copy(L.target.position).addScaledVector(this.mundo.sol, 150);
     if (this.foco) { this.foco.position.set(jx + S(jh) * 1.5, jy + 1.1, jz + K(jh) * 1.5); this.foco.target.position.set(jx + S(jh) * 30, jy - .5 + J.pv.sl * 30, jz + K(jh) * 30); }

@@ -26,6 +26,6 @@ export const RIVALES = [
 ];
 // Tiempos por vuelta (s) para oro, plata y bronce en contrarreloj
 export const MEDALLAS = {
-  bahia: [40, 44, 50], puerto: [51, 55.5, 64], salar: [48.5, 53, 60], sierra: [51, 56, 63], centro: [49, 53.5, 61], cumbre: [61, 66.5, 75],
+  bahia: [49, 53.5, 61], puerto: [60.5, 66, 76], salar: [59, 64.5, 73], sierra: [61, 67, 75], centro: [58.5, 64, 73], cumbre: [73.5, 80, 90.5],
 };
 export const PREMIO_MEDALLA = [5000, 2500, 1200]; // oro, plata, bronce; se cobra una vez

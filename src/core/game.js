@@ -1,7 +1,7 @@
 // Partida guardada, dinero, copas y premios. Funciones sin gráficos: modifican la partida `p` y devuelven un detalle.
 import { COPAS, copaById, PUNTOS, RIVALES, MEDALLAS, PREMIO_MEDALLA } from '../data/cups.js';
 import { carById, statsDe, costoMejora, CARS, MEJORAS, ESTILOS, sinMejoras, limpiarUps, limpiarEstilo } from '../data/cars.js';
-import { trackById } from '../data/tracks.js';
+import { trackById, TRAZADO } from '../data/tracks.js';
 import { LOGROS } from '../data/achievements.js';
 import { rngDe } from './race.js';
 
@@ -9,7 +9,7 @@ export const CLAVE = 'rebufo.partida.v1';
 const autoNuevo = (id) => ({ color: carById(id).color, ups: sinMejoras(), estilo: limpiarEstilo(), tiene: {} });
 export function nuevaPartida() {
   return {
-    v: 1, piloto: 'Piloto', num: 27, creditos: 1500, actual: 'chispa', autos: { chispa: autoNuevo('chispa') },
+    v: 1, trazado: TRAZADO, piloto: 'Piloto', num: 27, creditos: 1500, actual: 'chispa', autos: { chispa: autoNuevo('chispa') },
     copa: null, trofeos: {}, medallas: {}, tiempos: {}, fantasmas: {}, logros: {}, est: { carreras: 0, victorias: 0, podios: 0, ganado: 0, metros: 0 },
     ajustes: { dificultad: 'normal', volumen: 0.6, musica: true, sombras: true, camara: 0 },
   };
@@ -19,6 +19,8 @@ export function cargar(texto) {
   try {
     const d = JSON.parse(texto); if (!d || d.v !== 1 || typeof d.creditos !== 'number' || !d.autos || !Object.keys(d.autos).length) return base;
     const p = { ...base, ...d, est: { ...base.est, ...d.est }, ajustes: { ...base.ajustes, ...d.ajustes } };
+    // pistas nuevas: los tiempos del trazado anterior se guardan aparte; medallas y dinero se conservan
+    if ((d.trazado || 1) !== TRAZADO) { p.tiemposAntes = { ...d.tiemposAntes, ...d.tiempos }; p.tiempos = {}; p.fantasmas = {}; p.trazado = TRAZADO; }
     for (const id of Object.keys(p.autos)) if (!carById(id)) delete p.autos[id];
     for (const a of Object.values(p.autos)) { a.ups = limpiarUps(a.ups); a.estilo = limpiarEstilo(a.estilo); a.tiene ||= {}; }
     if (!p.autos[p.actual]) p.actual = Object.keys(p.autos)[0]; if (!p.actual) return base;

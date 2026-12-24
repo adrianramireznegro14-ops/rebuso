@@ -11,6 +11,6 @@ if (web) writeFileSync(raiz + 'dist/_headers', `/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src ${pub.url} ${pub.url.replace('https', 'wss')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: mediastream:; connect-src ${pub.url} ${pub.url.replace('https', 'wss')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 `);
