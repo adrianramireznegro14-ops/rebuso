@@ -1,6 +1,6 @@
 {
   "name": "rebufo",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Juego de carreras 3D local",

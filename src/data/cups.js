@@ -19,10 +19,10 @@ export const COPAS = [
 export const copaById = (id) => COPAS.find((c) => c.id === id);
 export const PUNTOS = [12, 9, 7, 5, 4, 3, 2, 1];
 export const RIVALES = [
-  { nombre: 'Maite Ordóñez', num: 7, color: '#c8321f' }, { nombre: 'Bruno Sáez', num: 22, color: '#2f6fd0' },
-  { nombre: 'Kenji Mora', num: 86, color: '#d9dde2' }, { nombre: 'Lía Fontana', num: 11, color: '#1f8a5b' },
-  { nombre: 'Tobías Rey', num: 54, color: '#e2571b' }, { nombre: 'Noa Villar', num: 3, color: '#7a2e5d' },
-  { nombre: 'Iker Duarte', num: 91, color: '#5aa7b8' },
+  { nombre: 'Maite Ordóñez', num: 7, color: '#c8321f', pers: { id: 'vale', viste: { carisma: 2, baile: 5, cabeza: 1, traje: 4 } } }, { nombre: 'Bruno Sáez', num: 22, color: '#2f6fd0', pers: { id: 'teo', viste: { carisma: 1, cara: 1 } } },
+  { nombre: 'Kenji Mora', num: 86, color: '#d9dde2', pers: { id: 'robot', viste: { baile: 3 } } }, { nombre: 'Lía Fontana', num: 11, color: '#1f8a5b', pers: { id: 'kira', viste: { carisma: 1, baile: 2, cara: 3 } } },
+  { nombre: 'Tobías Rey', num: 54, color: '#e2571b', pers: { id: 'ramiro', viste: { cabeza: 4 } } }, { nombre: 'Noa Villar', num: 3, color: '#7a2e5d', pers: { id: 'zuri', viste: { carisma: 3, baile: 4, cabeza: 2 } } },
+  { nombre: 'Iker Duarte', num: 91, color: '#5aa7b8', pers: { id: 'teo', viste: { traje: 6, cabeza: 3, baile: 1 } } },
 ];
 // Tiempos por vuelta (s) para oro, plata y bronce en contrarreloj
 export const MEDALLAS = {

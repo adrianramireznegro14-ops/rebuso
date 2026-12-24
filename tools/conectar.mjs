@@ -3,6 +3,7 @@
 //   npm run conectar base         crea o actualiza las tablas de Supabase
 //   npm run conectar correo       desactiva la confirmación de correo y fija la dirección del juego
 //   npm run conectar variables    guarda en Netlify las dos variables públicas
+//   npm run conectar admin <id>   hace administrador a esa cuenta (con «quitar» al final, deja de serlo)
 //   npm run conectar publicar     construye y publica en Netlify
 import { readFileSync, readdirSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { execFileSync } from 'node:child_process'; import { raiz, entorno, publicas } from './entorno.mjs';
 const e = entorno(), que = process.argv[2] || 'revisar', falta = (...k) => { const f = k.filter((x) => !e[x]); if (f.length) throw new Error('Falta en .env.local: ' + f.join(', ')); };
@@ -16,6 +17,11 @@ const T = {
       prueba('GitHub', async () => { falta('GITHUB_TOKEN', 'GITHUB_REPO'); const r = await pedir('GitHub', 'https://api.github.com/repos/' + e.GITHUB_REPO, e.GITHUB_TOKEN); if (!r.permissions?.push) throw new Error('la clave no tiene permiso de escritura'); return `${r.full_name}, con permiso de escritura`; })]);
   },
   async base() { for (const f of readdirSync(raiz + 'supabase/migrations').sort()) { await supa('/database/query', { method: 'POST', body: { query: readFileSync(raiz + 'supabase/migrations/' + f, 'utf8') } }); console.log('✔ Aplicado', f); } },
+  async admin() {
+    const id = process.argv[3] || '', quitar = process.argv[4] === 'quitar'; if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) throw new Error('Escribe el id de la cuenta (Supabase > Authentication > Users). Nunca se asigna por correo.');
+    const sql = async (query) => supa('/database/query', { method: 'POST', body: { query } }), [f] = await sql(`select nombre from public.perfiles where id = '${id}'`); if (!f) throw new Error('No hay ninguna cuenta con ese id');
+    await sql(quitar ? `delete from public.administradores where id = '${id}'` : `insert into public.administradores (id) values ('${id}') on conflict do nothing`); console.log('✔', f.nombre, quitar ? 'ya no es administrador' : 'es administrador');
+  },
   async correo() { const u = dir(await sitio()); const r = await supa('/config/auth', { method: 'PATCH', body: { mailer_autoconfirm: true, site_url: u } }); if (!r.mailer_autoconfirm) throw new Error('Supabase no aplicó el cambio'); console.log('✔ Confirmación de correo desactivada'); },
   async variables() { const p = publicas(e), s = await sitio(), base = `/accounts/${s.account_id}/env`, hay = (await net(`${base}?site_id=${s.id}`)).map((v) => v.key); for (const [key, value] of [['SUPABASE_URL', p.url], ['SUPABASE_PUBLISHABLE_KEY', p.clave]]) { const v = { key, values: [{ value, context: 'all' }] }; await (hay.includes(key) ? net(`${base}/${key}?site_id=${s.id}`, { method: 'PUT', body: v }) : net(`${base}?site_id=${s.id}`, { method: 'POST', body: [v] })); console.log('✔ Netlify tiene', key); } },
   async publicar() {

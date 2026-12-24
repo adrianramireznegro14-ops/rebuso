@@ -1,15 +1,16 @@
 // Sala de carrera entre personas. No sabe nada de Supabase: recibe un `canal` (así se prueba con uno simulado).
 // canal: { enviar(t, d), presenciar(ficha), salir(), alMensaje, alPresencia }
 import { carById, statsDe, limpiarUps, limpiarEstilo } from '../data/cars.js';
+import { limpiarPers } from '../data/personajes.js';
 import { TRACKS, trackById } from '../data/tracks.js';
 export const ESPERA_SALIDA = 4200; // ms entre el aviso del anfitrión y el inicio de la cuenta: cabe la presentación en todos los equipos
 /** Quien tenga otra versión de las pistas vería otra carrera: no se mezclan en una sala. */
-export const VERSION = 2;
+export const VERSION = 3;
 export const MAX = 6, VUELTAS = [1, 2, 3, 5];
 const N = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 
 // Todo lo que llega de otro jugador se limpia antes de usarlo.
-export const ficha = (d) => d && typeof d.id === 'string' && d.id.length < 64 ? { id: d.id, nombre: String(d.nombre || 'Piloto').slice(0, 16), num: Math.min(99, Math.max(1, Math.round(+d.num) || 1)), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#8899aa', carId: carById(d.carId) ? d.carId : 'chispa', ups: limpiarUps(d.ups), estilo: limpiarEstilo(d.estilo), mic: !!d.mic, desde: N(d.desde) ? d.desde : 1e9 } : null;
+export const ficha = (d) => d && typeof d.id === 'string' && d.id.length < 64 ? { id: d.id, nombre: String(d.nombre || 'Piloto').slice(0, 16), num: Math.min(99, Math.max(1, Math.round(+d.num) || 1)), color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#8899aa', carId: carById(d.carId) ? d.carId : 'chispa', ups: limpiarUps(d.ups), estilo: limpiarEstilo(d.estilo), pers: limpiarPers(d.pers), mic: !!d.mic, desde: N(d.desde) ? d.desde : 1e9 } : null;
 export const limpiarCfg = (c) => ({ pista: TRACKS.some((t) => t.id === c?.pista) ? c.pista : TRACKS[0].id, vueltas: VUELTAS.includes(c?.vueltas) ? c.vueltas : 2, lluvia: !!c?.lluvia });
 
 /** Mismo rendimiento para todos: gana quien maneja mejor, no quien lleva más horas. */

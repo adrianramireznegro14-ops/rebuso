@@ -145,3 +145,14 @@ input[type=email],input[type=password]{background:#0a151b;border:1px solid var(-
 .voz p{padding:2px 9px;border-radius:3px;font-weight:700;background:var(--ve);color:var(--tinta);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nombres span.habla{background:var(--ve);color:var(--tinta)}#ui.previo .voz{opacity:0}
 .tactil .voz{right:auto;left:calc(16px + var(--sl));top:104px;justify-content:flex-start;max-width:220px}.tactil .voz kbd{display:none}.tactil .voz p{text-align:left;font-size:14px}
+
+.tono{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;box-shadow:0 0 0 1px #ffffff40}
+/* podio */
+.podio{position:fixed;inset:0;overflow:hidden}.podio .pt{position:absolute;left:40px;top:26px;text-shadow:0 2px 12px #000a}.podio .pt h2{font-size:clamp(40px,8vh,76px)}.podio>.btn{position:absolute;right:40px;bottom:30px}
+.pn{position:absolute;transform:translate(-50%,12px);width:min(196px,28vw,32vh);padding:9px 12px 11px;background:#0b161ddd;border-radius:4px;text-align:center;opacity:0;transition:opacity .35s}.pn.ver{opacity:1}.pn b{display:block;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pn span{color:var(--sua);font-size:15px}.pn.yo{background:var(--am);color:var(--tinta)}.pn.yo span{color:#10161ac0}
+.feliz{display:block;height:7px;margin-top:6px;background:#ffffff26;border-radius:4px;overflow:hidden}.feliz i{display:block;height:100%;background:var(--ve)}.pn.yo .feliz{background:#10161a40}.pn.yo .feliz i{background:var(--tinta)}
+.tactil .podio .pt{left:calc(20px + var(--sl));top:10px}.tactil .podio .pt h2{font-size:32px}.tactil .podio>.btn{right:calc(16px + var(--sr));bottom:auto;top:12px;font-size:17px;padding:11px 18px}.tactil .pn{padding:5px 10px 7px;transform:translate(-50%,4px)}.tactil .pn{padding-left:6px;padding-right:6px}.tactil .pn b{font-size:15px}.tactil .pn span{font-size:12px;white-space:nowrap;display:block;overflow:hidden}.tactil .feliz{margin-top:3px;height:5px}
+/* administración */
+.datos{display:flex;flex-wrap:wrap;gap:12px 36px;margin-bottom:24px}.datos b{display:block;font-size:30px}.corta{display:inline-block;max-width:230px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
+.pest{overflow-x:auto;margin:16px 0}.pest .seg button{white-space:nowrap}.fichas{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.fichas button{padding:8px 12px;background:#0c1920;border-radius:3px}.fichas button:hover{background:#17303d}.fichas button.on{background:var(--am);color:var(--tinta);font-weight:700}
+.tostada{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:8;max-width:min(460px,90vw);padding:14px 20px;background:var(--am);color:var(--tinta);border-radius:4px;box-shadow:0 8px 30px #0008;pointer-events:none}.tostada b{font-size:19px}

@@ -25,7 +25,9 @@ en iPhone hay que girarlo. Si va lento, baja **Nitidez** y quita **Sombras** en 
 - Pégate al auto de adelante: corres más y cargas nitro. Derrapar también lo carga.
 - Cada pista tiene rampas con flechas amarillas: el salto da nitro, pero en el aire no se puede frenar ni casi girar. Entra derecho.
 - Soltar el gas o frenar carga el eje delantero: el auto cierra más la curva. A alta velocidad el aire da más agarre.
-- En el taller hay diez piezas de cuatro niveles, que cambian el rendimiento, el aspecto o el sonido, y estilos (rines, franjas y neón) que solo cambian el aspecto.
+- En el taller hay diez piezas de cuatro niveles, que cambian el rendimiento, el aspecto o el sonido, y estilos (rines, franjas, neón, acabado, vidrios, faros, humo) y pegatinas que solo cambian el aspecto. Los demás los ven en línea.
+- En Personajes eliges quién sube al podio por ti y le compras ropa, festejos y carisma. Al terminar una carrera suben los tres primeros, cada uno con su alegría. Nada de esto cambia el rendimiento.
+- El administrador tiene una pantalla propia para ver jugadores y dar, quitar o fijar dinero, autos, piezas, estilos, personajes, trofeos y récords. El rol se da con `npm run conectar admin <id de la cuenta>`, nunca por correo. La base comprueba el rol en cada llamada y guarda un registro de cada cambio.
 - La presentación de la parrilla se salta con cualquier tecla o toque; en línea no, porque todos salen a la vez.
 - Un podio en una copa abre la siguiente. Las medallas de contrarreloj son dinero rápido al principio.
 - Sin golpes, con vuelta rápida o con salida perfecta cobras más.

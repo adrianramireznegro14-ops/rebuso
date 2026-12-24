@@ -1,7 +1,10 @@
 import { THREE, liberar } from './util.js';
 import { crearMundo } from './world.js';
 import { crearModelo, liberarModelo } from './carmodel.js';
-import { carById } from '../data/cars.js';
+import { crearPersonaje, liberarPersonaje } from './personaje.js';
+import { carById, extraDe } from '../data/cars.js';
+import { alegriaDe } from '../data/personajes.js';
+import { montarPodio } from './podio.js';
 import { wrapAng, clamp } from '../core/track.js';
 
 const MAXP = 700, MAXM = 900, sinMov = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,11 +16,11 @@ export class Vista {
     this.ajustar(); addEventListener('resize', () => this.ajustar());
   }
   ajustar() { const w = innerWidth || 1280, h = innerHeight || 720; this.r.setPixelRatio(this.escala); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
-  _limpiar() { if (this.modelos) this.modelos.forEach(liberarModelo); if (this.auto) liberarModelo(this.auto); if (this.fant) liberarModelo(this.fant); this.auto = this.fant = this.modelos = null; if (this.esc) { liberar(this.esc); this.env?.dispose(); } this.mundo = null; this.esc = new THREE.Scene(); }
+  _limpiar() { if (this.modelos) this.modelos.forEach(liberarModelo); if (this.auto) liberarModelo(this.auto); if (this.fant) liberarModelo(this.fant); if (this.figura) liberarPersonaje(this.figura); this.podioG?.forEach((q) => { liberarPersonaje(q.fig); }); this.auto = this.fant = this.modelos = this.figura = this.podioG = null; if (this.esc) { liberar(this.esc); this.env?.dispose(); } this.mundo = null; this.esc = new THREE.Scene(); }
   _ambiente(fuente) { const p = new THREE.PMREMGenerator(this.r); this.env = p.fromScene(fuente, 0, 1, 2500); p.dispose(); return this.env.texture; }
 
   // ───── taller ─────
-  taller(carId, color, num, kit) {
+  _estudio() {
     if (this.tipo !== 'taller') {
       this._limpiar(); this.tipo = 'taller'; const s = this.esc; s.background = new THREE.Color('#10202a'); s.fog = new THREE.Fog('#10202a', 11, 26);
       const e = new THREE.Scene(); e.add(new THREE.Mesh(new THREE.SphereGeometry(50), new THREE.MeshBasicMaterial({ color: '#1b2f3a', side: THREE.BackSide }))); for (const [x, y, z, w, h, i] of [[0, 12, 0, 16, 4, 7], [-14, 5, 6, 3, 12, 4], [14, 6, -4, 3, 12, 3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h > 5 ? h : .2, h > 5 ? .2 : h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); }
@@ -26,13 +29,24 @@ export class Vista {
       const aro = new THREE.Mesh(new THREE.RingGeometry(3.35, 3.5, 72), new THREE.MeshBasicMaterial({ color: '#ffd21f' })); aro.rotation.x = -Math.PI / 2; aro.position.y = .01; s.add(aro);
       const l = new THREE.SpotLight('#fff3dc', 900, 40, .6, .7); l.position.set(5, 11, 6); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0005; s.add(l, l.target); const l2 = new THREE.DirectionalLight('#7fb7d6', 1.1); l2.position.set(-6, 4, -5); s.add(l2);
     }
-    const clave = JSON.stringify([carId, num, kit?.ups, kit?.estilo, kit?.estilo?.franja ? color : 0]); if (this.clave !== clave || !this.auto) { if (this.auto) liberarModelo(this.auto); this.auto = crearModelo(carById(carId).forma, color, num, kit); this.auto.rotation.y = this.angTaller ?? .7; this.esc.add(this.auto); this.clave = clave; } this.auto.userData.pintura.color.set(color);
+  }
+  taller(carId, color, num, kit) {
+    this._estudio(); if (this.figura) { liberarPersonaje(this.figura); this.figura = null; }
+    const est = kit?.estilo, clave = JSON.stringify([carId, num, kit?.ups, est, est?.franja || est?.lado || est?.capo || est?.numero ? color : 0]); if (this.clave !== clave || !this.auto) { if (this.auto) liberarModelo(this.auto); this.auto = crearModelo(carById(carId).forma, color, num, kit); this.auto.rotation.y = this.angTaller ?? .7; this.esc.add(this.auto); this.clave = clave; } this.auto.userData.pintura.color.set(color);
+  }
+  /** Vestidor: el personaje elegido, festejando en el mismo escenario del taller. */
+  vestidor(pers) {
+    this._estudio(); if (this.auto) { liberarModelo(this.auto); this.auto = null; this.clave = null; } const k = JSON.stringify(pers); if (this.figura && this.claveF === k) return;
+    const ang = this.figura?.rotation.y ?? .25; if (this.figura) liberarPersonaje(this.figura); this.figura = crearPersonaje(pers); this.figura.rotation.y = ang; this.claveF = k; this.esc.add(this.figura);
   }
   pintarTaller(dt) {
-    this.t += dt; this.angTaller = this.auto.rotation.y += dt * .28; const a = this.cam.aspect; this.cam.fov = 34; const d = a < 1.3 ? 13 : 9.6; this.cam.position.set(0, 2.5, d); this.cam.lookAt(0, .55, 0);
+    this.t += dt; if (this.figura) { const a = this.cam.aspect, ang = Math.sin(this.t * .5) * .55; this.figura.rotation.y = ang + .1; this.figura.userData.posar(this.t, { alegria: alegriaDe(1, this.figura.userData.d) }); this.cam.fov = 30; this.cam.position.set(0, 1.45, a < 1.3 ? 7.6 : 5.6); this.cam.lookAt(0, 1.1, 0); this.cam.setViewOffset(1000 * a, 1000, a < 1.3 ? 0 : -200 * a, a < 1.3 ? 160 : 0, 1000 * a, 1000); this.r.render(this.esc, this.cam); return; }
+    this.angTaller = this.auto.rotation.y += dt * .28; const a = this.cam.aspect; this.cam.fov = 34; const d = a < 1.3 ? 13 : 9.6; this.cam.position.set(0, 2.5, d); this.cam.lookAt(0, .55, 0);
     this.cam.setViewOffset(1000 * a, 1000, a < 1.3 ? 0 : -190 * a, a < 1.3 ? 160 : 10, 1000 * a, 1000); this.r.render(this.esc, this.cam);
   }
 
+  // ───── podio ─────
+  podio(lista) { this._limpiar(); this.tipo = 'podio'; this.tP = 0; montarPodio(this, lista); }
   // ───── carrera ─────
   cargar(carrera, fantasma) {
     this._limpiar(); this.tipo = 'carrera'; this.c = carrera; const s = this.esc, m = (this.mundo = crearMundo(carrera.track, carrera.cfg.lluvia)); s.fog = m.niebla; s.background = m.niebla.color;
@@ -40,7 +54,7 @@ export class Vista {
     s.add(m.grupo); const L = m.luz; L.castShadow = this.sombras; L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 320 }); L.shadow.bias = -.0004; L.shadow.normalBias = .05;
     this.modelos = carrera.autos.map((a) => { const g = crearModelo(carById(a.info.carId).forma, a.info.color, a.info.num, a.info); g.userData.faros.emissiveIntensity = m.noche ? 4 : 1.2; s.add(g); a.pv = { x: a.x, z: a.z, h: a.h, y: a.y, alt: a.alt, sl: a.pr.slope }; Object.assign(g.userData, { roll: 0, pitch: 0, alza: 0, vr: 0, vp: 0, va: 0, incl: 0, al: 0, vfa: a.vf, fase: Math.random() * 9 }); return g; });
     this.fantDatos = fantasma; if (carrera.modo === 'contrarreloj') { this.fant = crearModelo(carById(carrera.jugador.info.carId).forma, '#ffffff', ''); this.fant.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.material.transparent = true; o.material.opacity = .22; o.material.depthWrite = false; } }); this.fant.visible = false; s.add(this.fant); }
-    if (m.noche || carrera.cfg.lluvia) { const f = (this.foco = new THREE.SpotLight('#fff0d0', m.noche ? 900 : 260, 90, .5, .7, 1.7)); s.add(f, f.target); } else this.foco = null;
+    if (m.noche || carrera.cfg.lluvia) { const f = (this.foco = new THREE.SpotLight(extraDe(carrera.jugador?.info.estilo, 'luces') || '#fff0d0', m.noche ? 900 : 260, 90, .5, .7, 1.7)); s.add(f, f.target); } else this.foco = null;
     if (m.noche) { this.calle = new THREE.PointLight('#ffd6a0', 260, 34, 1.6); s.add(this.calle); } else this.calle = null;
     this._particulas(); this._marcas(); this._lluvia(carrera.cfg.lluvia); this.camInit = false; this.r.compile(s, this.cam);
   }
@@ -51,6 +65,9 @@ export class Vista {
     this.pm = new THREE.Points(g, m); this.pm.frustumCulled = false; this.esc.add(this.pm);
   }
   emitir(x, y, z, vx, vy, vz, color, a, tam, crece, dur) { const p = this.p, i = p.i; p.i = (i + 1) % MAXP; p.pos.set([x, y, z], i * 3); p.vel.set([vx, vy, vz], i * 3); p.col.set([color[0], color[1], color[2], a], i * 4); p.a0[i] = a; p.tam[i] = tam; p.cre[i] = crece; p.vida[i] = p.dur[i] = dur; }
+  _pasoParticulas(dt) {
+    const p = this.p; for (let i = 0; i < MAXP; i++) if (p.vida[i] > 0) { p.vida[i] -= dt; const f = Math.max(0, p.vida[i] / p.dur[i]); p.col[i * 4 + 3] = p.a0[i] * f; p.tam[i] += p.cre[i] * dt; for (let k = 0; k < 3; k++) p.pos[i * 3 + k] += p.vel[i * 3 + k] * dt; } for (const k of ['position', 'color', 'tam']) this.pm.geometry.attributes[k].needsUpdate = true; this.pm.material.uniforms.e.value = this.r.domElement.height / (2 * Math.tan((this.cam.fov * Math.PI) / 360));
+  }
   _marcas() { this.mk = { i: 0, pos: new Float32Array(MAXM * 18), prev: new Map() }; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.mk.pos, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#0a0a0c', transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5 })); m.frustumCulled = false; this.mk.m = m; this.esc.add(m); }
   _marca(k, x, y, z, h, on) {
     const p = this.mk.prev.get(k); if (!on) { if (p) this.mk.prev.delete(k); return; } const wx = Math.cos(h) * .12, wz = -Math.sin(h) * .12, q = [x + wx, y + .025, z + wz, x - wx, y + .025, z - wz];
@@ -92,9 +109,9 @@ export class Vista {
       if (a.humo > 0) a.humo -= dt;
       const toca = this._golpePiso === a; if (toca) this._golpePiso = null; const desl = a.drift > .1 || (a.freno && a.vf > 14 && a.freno && Math.abs(a.vl) > 1) || a.patina > 0 || a.humo > 0, atr = u.ruedas.slice(2), cer = !J || (a.x - this.cam.position.x) ** 2 + (a.z - this.cam.position.z) ** 2 < 14000;
       if (cer && dt > 0) atr.forEach((r, w) => { const p = r.piv.position, wx = x + Math.cos(h) * p.x + Math.sin(h) * p.z, wz = z - Math.sin(h) * p.x + Math.cos(h) * p.z; this._marca(i * 2 + w, wx, y, wz, h, (desl || toca) && !a.fuera && !a.aire); if (toca) for (let q = 0; q < 5; q++) this.emitir(wx, y + .15, wz, a.vx * .2 + (Math.random() - .5) * 5, .9, a.vz * .2 + (Math.random() - .5) * 5, this.polvo(), .4, .8, 3.4, .8); if (a.aire) return;
-        if (desl && !a.fuera && Math.random() < dt * (a.humo > 0 ? 22 : 45)) this.emitir(wx, y + .2, wz, a.vx * .15, .7, a.vz * .15, [.85, .86, .88], (a.humo > 0 ? .16 : .3) + .2 * a.drift, .9, 3.2, .9); else if (a.fuera && a.vf > 8 && Math.random() < dt * 40) this.emitir(wx, y + .2, wz, a.vx * .1, 1.2, a.vz * .1, this.polvo(), .38, .8, 3, .9); else if (C.cfg.lluvia && a.vf > 15 && Math.random() < dt * 30) this.emitir(wx, y + .2, wz, a.vx * .3, 1.4, a.vz * .3, [.78, .83, .88], .2, .7, 3.4, .6); });
+        if (desl && !a.fuera && Math.random() < dt * (a.humo > 0 ? 22 : 45)) this.emitir(wx, y + .2, wz, a.vx * .15, .7, a.vz * .15, this._humo(a), (a.humo > 0 ? .16 : .3) + .2 * a.drift, .9, 3.2, .9); else if (a.fuera && a.vf > 8 && Math.random() < dt * 40) this.emitir(wx, y + .2, wz, a.vx * .1, 1.2, a.vz * .1, this.polvo(), .38, .8, 3, .9); else if (C.cfg.lluvia && a.vf > 15 && Math.random() < dt * 30) this.emitir(wx, y + .2, wz, a.vx * .3, 1.4, a.vz * .3, [.78, .83, .88], .2, .7, 3.4, .6); });
     });
-    const p = this.p; for (let i = 0; i < MAXP; i++) if (p.vida[i] > 0) { p.vida[i] -= dt; const f = Math.max(0, p.vida[i] / p.dur[i]); p.col[i * 4 + 3] = p.a0[i] * f; p.tam[i] += p.cre[i] * dt; for (let k = 0; k < 3; k++) p.pos[i * 3 + k] += p.vel[i * 3 + k] * dt; } for (const k of ['position', 'color', 'tam']) this.pm.geometry.attributes[k].needsUpdate = true; this.pm.material.uniforms.e.value = this.r.domElement.height / (2 * Math.tan((this.cam.fov * Math.PI) / 360));
+    this._pasoParticulas(dt);
     if (this.fant) { const d = this.fantDatos, q = J.tVuelta * 10, k = Math.floor(q); if (d && J.vuelta > 0 && J.fin == null && k + 1 < d.length) { const a = d[k], b = d[k + 1], f = q - k, G = this.fant; G.visible = Math.hypot(a[0] - jx, a[1] - jz) > 5; const gx = a[0] + (b[0] - a[0]) * f, gz = a[1] + (b[1] - a[1]) * f; this.pf ||= { i: 0 }; C.track.proyectar(gx, gz, this.pf, true); G.position.set(gx, this.pf.y, gz); G.rotation.y = a[2] + wrapAng(b[2] - a[2]) * f; } else this.fant.visible = false; }
 
     // cámara
@@ -119,6 +136,8 @@ export class Vista {
   }
   /** Luz verde: humo en las ruedas de todos y un tirón de cámara. */
   salida() { for (const a of this.c.autos) a.humo = .55 + Math.random() * .3; this.sacudida = .5; this.camF -= 9; }
+  /** Color del humo comprado en el taller; el arcoíris cambia con el tiempo. */
+  _humo(a) { const h = extraDe(a.info.estilo, 'humo'); if (!h) return [.85, .86, .88]; const c = (this._cH ||= new THREE.Color()); h === 'iris' ? c.setHSL((this.t * .6) % 1, .9, .6) : c.set(h); return [c.r, c.g, c.b]; }
   polvo() { return { nieve: [.95, .97, 1], desierto: [.9, .82, .66], sierra: [.5, .45, .33], costa: [.62, .58, .42] }[this.c.track.def.ambiente] || [.55, .54, .52]; }
   chispas(f) { const J = this.c.jugador; this.sacudida = Math.min(1.2, this.sacudida + f * .06); for (let i = 0; i < Math.min(24, f * 2); i++) this.emitir(J.x + (Math.random() - .5) * 2, J.y + .5, J.z + (Math.random() - .5) * 2, J.vx * .5 + (Math.random() - .5) * 9, 1 + Math.random() * 4, J.vz * .5 + (Math.random() - .5) * 9, [1, .75, .3], 1, .16, 0, .35); }
 }

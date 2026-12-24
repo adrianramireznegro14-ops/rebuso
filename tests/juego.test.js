@@ -1,12 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { correr } from './ayuda.js';
 import * as G from '../src/core/game.js'; import { Carrera } from '../src/core/race.js'; import { COPAS } from '../src/data/cups.js'; import { CARS } from '../src/data/cars.js'; import { TRACKS } from '../src/data/tracks.js'; import { VOCES } from '../src/data/voces.js'; import { Audio2 } from '../src/audio.js';
-/** Corre la carrera con el piloto automático en el lugar del jugador. */
-export function correr(cfg, hab = 0.85) {
-  const c = new Carrera(cfg), J = c.jugador; J.ia.hab = hab; let k = 0;
-  const parado = { gas: 0, freno: 0, dir: 0 };
-  while (!c.final && k++ < 60 * 400) c.step(c.fase === 'conteo' ? parado : J.ia.decidir(J, c.autos, 1 / 60));
-  assert.ok(c.final, 'la carrera termina'); c.completar(); return c;
-}
 test('comprar y mejorar descuenta lo justo y respeta el saldo', () => {
   const p = G.nuevaPartida(); assert.equal(G.comprar(p, 'gavilan'), false); p.creditos = 12000; assert.ok(G.comprar(p, 'gavilan')); assert.equal(p.creditos, 0); assert.equal(p.actual, 'gavilan');
   assert.equal(G.comprar(p, 'gavilan'), false); assert.equal(G.mejorar(p, 'gavilan', 'motor'), false);

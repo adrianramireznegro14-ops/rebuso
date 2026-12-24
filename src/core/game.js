@@ -1,6 +1,7 @@
 // Partida guardada, dinero, copas y premios. Funciones sin gráficos: modifican la partida `p` y devuelven un detalle.
 import { COPAS, copaById, PUNTOS, RIVALES, MEDALLAS, PREMIO_MEDALLA } from '../data/cups.js';
 import { carById, statsDe, costoMejora, CARS, MEJORAS, ESTILOS, sinMejoras, limpiarUps, limpiarEstilo } from '../data/cars.js';
+import { personajeById, PERSONAJES, PRENDAS, limpiarPers, limpiarViste } from '../data/personajes.js';
 import { trackById, TRAZADO } from '../data/tracks.js';
 import { LOGROS } from '../data/achievements.js';
 import { rngDe } from './race.js';
@@ -10,7 +11,7 @@ const autoNuevo = (id) => ({ color: carById(id).color, ups: sinMejoras(), estilo
 export function nuevaPartida() {
   return {
     v: 1, trazado: TRAZADO, piloto: 'Piloto', num: 27, creditos: 1500, actual: 'chispa', autos: { chispa: autoNuevo('chispa') },
-    copa: null, trofeos: {}, medallas: {}, tiempos: {}, fantasmas: {}, logros: {}, est: { carreras: 0, victorias: 0, podios: 0, ganado: 0, metros: 0 },
+    personaje: 'vale', personajes: {}, copa: null, trofeos: {}, medallas: {}, tiempos: {}, fantasmas: {}, cambio: 0, logros: {}, est: { carreras: 0, victorias: 0, podios: 0, ganado: 0, metros: 0 },
     ajustes: { dificultad: 'normal', volumen: 0.6, musica: true, sombras: true, camara: 0 },
   };
 }
@@ -23,7 +24,7 @@ export function cargar(texto) {
     if ((d.trazado || 1) !== TRAZADO) { p.tiemposAntes = { ...d.tiemposAntes, ...d.tiempos }; p.tiempos = {}; p.fantasmas = {}; p.trazado = TRAZADO; }
     for (const id of Object.keys(p.autos)) if (!carById(id)) delete p.autos[id];
     for (const a of Object.values(p.autos)) { a.ups = limpiarUps(a.ups); a.estilo = limpiarEstilo(a.estilo); a.tiene ||= {}; }
-    if (!p.autos[p.actual]) p.actual = Object.keys(p.autos)[0]; if (!p.actual) return base;
+    limpiarPersonajes(p); if (!p.autos[p.actual]) p.actual = Object.keys(p.autos)[0]; if (!p.actual) return base;
     if (p.copa && !copaById(p.copa.id)) p.copa = null; return p;
   } catch { return base; }
 }
@@ -46,6 +47,23 @@ export function ponerEstilo(p, id, t, i) {
   if (!tieneEstilo(a, t, i)) { if (p.creditos < op[1]) return false; p.creditos -= op[1]; (a.tiene ||= {})[t + i] = 1; }
   a.estilo = { ...limpiarEstilo(a.estilo), [t]: i }; return true;
 }
+// Personajes: los gratuitos son de todos; los demás se compran una vez.
+function limpiarPersonajes(p) {
+  const d = p.personajes && typeof p.personajes === 'object' ? p.personajes : {}; p.personajes = {}; for (const c of PERSONAJES) if (d[c.id]) p.personajes[c.id] = { viste: limpiarViste(d[c.id].viste), tiene: { ...d[c.id].tiene } };
+  if (!personajeById(p.personaje) || !tienePersonaje(p, p.personaje)) p.personaje = 'vale';
+}
+export const tienePersonaje = (p, id) => personajeById(id)?.precio === 0 || !!p.personajes[id];
+const suyo = (p, id) => (p.personajes[id] ||= { viste: limpiarViste(), tiene: {} });
+export const persDe = (p, id = p.personaje) => limpiarPers({ id, viste: p.personajes[id]?.viste });
+export function comprarPersonaje(p, id) { const c = personajeById(id); if (!c || tienePersonaje(p, id) || p.creditos < c.precio) return false; p.creditos -= c.precio; suyo(p, id); p.personaje = id; return true; }
+export function usarPersonaje(p, id) { if (!personajeById(id) || !tienePersonaje(p, id)) return false; p.personaje = id; return true; }
+export const tienePrenda = (p, id, t, i) => i === 0 || !!p.personajes[id]?.tiene[t + i];
+/** Compra una prenda la primera vez y la pone; si ya es suya, solo la pone. */
+export function ponerPrenda(p, id, t, i) {
+  const op = PRENDAS.find((e) => e.id === t)?.op[i]; if (!op || !tienePersonaje(p, id)) return false;
+  if (!tienePrenda(p, id, t, i)) { if (p.creditos < op[1]) return false; p.creditos -= op[1]; suyo(p, id).tiene[t + i] = 1; }
+  const s = suyo(p, id); s.viste = { ...limpiarViste(s.viste), [t]: i }; return true;
+}
 export const copaAbierta = (p, id) => { const i = COPAS.findIndex((c) => c.id === id); return i === 0 || p.trofeos[COPAS[i - 1].id] >= 1; };
 export function iniciarCopa(p, id) {
   if (!copaAbierta(p, id)) return false;
@@ -65,10 +83,10 @@ function rivales(copa, semilla, piezas = CUATRO) {
   return RIVALES.map((r, i) => {
     const f = 1 - i / (RIVALES.length - 1), carId = copa.rivales[i % copa.rivales.length], nv = Math.round(n0 + (n1 - n0) * f);
     const ups = limpiarUps(Object.fromEntries(piezas.map((k) => [k, nv])));
-    return { ...r, carId, ups, estilo: { rin: i % 4, franja: (i * 3 + 1) % 4, neon: 0 }, stats: statsDe(carId, ups), hab: h0 + (h1 - h0) * f + (rng() - 0.5) * 0.08 };
+    return { ...r, carId, ups, estilo: { rin: i % 4, franja: (i * 3 + 1) % 4, neon: 0, lado: (i * 2 + 1) % 8, capo: i % 3 ? 0 : (i + 2) % 8, humo: 0 }, stats: statsDe(carId, ups), hab: h0 + (h1 - h0) * f + (rng() - 0.5) * 0.08 };
   });
 }
-const yo = (p) => ({ nombre: p.piloto, num: p.num, color: p.autos[p.actual].color, carId: p.actual, ups: p.autos[p.actual].ups, estilo: p.autos[p.actual].estilo, stats: statsJugador(p), hab: 0.8, jugador: true });
+const yo = (p) => ({ nombre: p.piloto, num: p.num, color: p.autos[p.actual].color, carId: p.actual, ups: p.autos[p.actual].ups, estilo: p.autos[p.actual].estilo, pers: persDe(p), stats: statsJugador(p), hab: 0.8, jugador: true });
 
 /** Configuración de la siguiente carrera de la copa en curso. */
 export function carreraCopa(p, semilla = Date.now()) {
@@ -82,7 +100,7 @@ export function carreraRapida(p, { pista, modo = 'carrera', lluvia = false, vuel
   const cfg = { tipo: 'rapida', pista: trackById(pista), modo, lluvia, vueltas, dificultad: p.ajustes.dificultad, semilla };
   if (modo === 'contrarreloj') return { ...cfg, lluvia: false, vueltas: 3, parrilla: [yo(p)] };
   const i = CARS.findIndex((c) => c.id === p.actual), u = p.autos[p.actual].ups, nv = MEJORAS.reduce((a, m) => a + (u[m.id] || 0), 0) / MEJORAS.length; // los rivales llevan las mismas clases de piezas que tú
-  const rs = rivales({ rivales: [CARS[i].id, CARS[Math.max(0, i - 1)].id], nivel: [Math.max(0, nv - 1), Math.min(4, nv + 1)], hab: [-0.3, 0.6] }, semilla, MEJORAS.map((m) => m.id));
+  const rs = rivales({ rivales: [CARS[i].id, CARS[i].rival || CARS[Math.max(0, i - 1)].id], nivel: [Math.max(0, nv - 1), Math.min(4, nv + 1)], hab: [-0.3, 0.6] }, semilla, MEJORAS.map((m) => m.id));
   const parrilla = rs.reverse(); parrilla.push(yo(p)); // se sale último
   return { ...cfg, base: 900 + CARS[i].precio * 0.055, parrilla };
 }
